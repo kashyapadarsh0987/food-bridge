@@ -1,10 +1,30 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import api from "../api";
+import AuthLayout from "../components/layout/AuthLayout";
+import { Field, IconInput, PasswordInput } from "../components/ui/FormField";
+import { Alert, Spinner } from "../components/ui/Feedback";
+import { ArrowRightIcon, BuildingIcon, CheckIcon, HandHeartIcon, LockIcon, MailIcon, PhoneIcon, UserIcon } from "../components/ui/Icons";
+
+const roles = [
+  {
+    value: "donor",
+    title: "I want to donate",
+    text: "Restaurants, caterers, events and households with surplus food.",
+    icon: HandHeartIcon,
+  },
+  {
+    value: "receiver",
+    title: "I collect food",
+    text: "NGOs and volunteers who pick up and distribute food.",
+    icon: BuildingIcon,
+  },
+];
 
 export default function Register() {
-  const [form, setForm] = useState({ name: "", email: "", password: "", role: "donor" });
+  const [form, setForm] = useState({ name: "", email: "", password: "", phone: "", role: "donor" });
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
   const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
@@ -12,80 +32,134 @@ export default function Register() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    setLoading(true);
     try {
-      await api.post("/auth/register", form);
-      alert("Registered successfully! Please log in.");
-      navigate("/login");
+      const payload = { ...form };
+      if (!payload.phone) delete payload.phone;
+      await api.post("/auth/register", payload);
+      navigate("/login", { state: { registered: true, role: form.role } });
     } catch (err) {
-      setError(err.response?.data?.message || "Registration failed");
+      setError(err.response?.data?.message || "Registration failed. Please try again.");
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
-      <div className="w-full max-w-sm bg-white p-8 rounded-xl shadow-md">
-        <h2 className="text-2xl font-bold text-gray-800 mb-6 text-center">
-          Register for FoodBridge
-        </h2>
+    <AuthLayout
+      title="Create your account"
+      subtitle="Join the network rescuing surplus food in your city."
+      footer={
+        <>
+          Already have an account?{" "}
+          <Link to="/login" className="font-semibold text-brand-600 hover:text-brand-700">
+            Log in
+          </Link>
+        </>
+      }
+    >
+      {error && (
+        <Alert type="error" className="mb-6">
+          {error}
+        </Alert>
+      )}
 
-        {error && (
-          <p className="bg-red-50 text-red-600 text-sm rounded-md px-3 py-2 mb-4">
-            {error}
-          </p>
-        )}
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <fieldset>
+          <legend className="field-label">How will you use FoodBridge?</legend>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {roles.map(({ value, title, text, icon: Icon }) => {
+              const active = form.role === value;
+              return (
+                <label
+                  key={value}
+                  className={`relative flex cursor-pointer flex-col rounded-xl border p-4 transition ${
+                    active ? "border-brand-500 bg-brand-50/60 ring-4 ring-brand-500/10" : "border-slate-200 hover:border-slate-300 hover:bg-slate-50"
+                  }`}
+                >
+                  <input type="radio" name="role" value={value} checked={active} onChange={handleChange} className="sr-only" />
+                  <span className={`grid h-9 w-9 place-items-center rounded-lg ${active ? "bg-brand-600 text-white" : "bg-slate-100 text-slate-600"}`}>
+                    <Icon className="h-5 w-5" />
+                  </span>
+                  <span className="mt-3 text-sm font-semibold text-slate-900">{title}</span>
+                  <span className="mt-0.5 text-xs leading-relaxed text-slate-500">{text}</span>
+                  {active && (
+                    <span className="absolute right-3 top-3 grid h-5 w-5 place-items-center rounded-full bg-brand-600 text-white">
+                      <CheckIcon className="h-3.5 w-3.5" />
+                    </span>
+                  )}
+                </label>
+              );
+            })}
+          </div>
+          {form.role === "receiver" && (
+            <p className="field-hint">Receiver accounts are verified by an admin before they can request food.</p>
+          )}
+        </fieldset>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <input
+        <Field label={form.role === "receiver" ? "Name or organisation" : "Full name"} htmlFor="name">
+          <IconInput
+            id="name"
+            icon={UserIcon}
             type="text"
             name="name"
-            placeholder="Full Name"
+            autoComplete="name"
+            placeholder={form.role === "receiver" ? "e.g. Helping Hands Foundation" : "e.g. Priya Sharma"}
             value={form.name}
             onChange={handleChange}
             required
-            className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-green-500"
           />
-          <input
+        </Field>
+        <Field label="Email address" htmlFor="email">
+          <IconInput
+            id="email"
+            icon={MailIcon}
             type="email"
             name="email"
-            placeholder="Email"
+            autoComplete="email"
+            placeholder="you@example.com"
             value={form.email}
             onChange={handleChange}
             required
-            className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-green-500"
           />
-          <input
-            type="password"
+        </Field>
+        <Field label="Phone" htmlFor="phone" optional hint="Helps donors and receivers coordinate pickups.">
+          <IconInput
+            id="phone"
+            icon={PhoneIcon}
+            type="tel"
+            name="phone"
+            autoComplete="tel"
+            placeholder="+91 98765 43210"
+            value={form.phone}
+            onChange={handleChange}
+          />
+        </Field>
+        <Field label="Password" htmlFor="password">
+          <PasswordInput
+            id="password"
+            icon={LockIcon}
             name="password"
-            placeholder="Password"
+            autoComplete="new-password"
+            placeholder="Create a password"
             value={form.password}
             onChange={handleChange}
             required
-            className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-green-500"
           />
-          <select
-            name="role"
-            value={form.role}
-            onChange={handleChange}
-            className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-green-500"
-          >
-            <option value="donor">Donor</option>
-            <option value="receiver">Receiver (NGO/Volunteer)</option>
-          </select>
-          <button
-            type="submit"
-            className="w-full bg-green-600 hover:bg-green-700 text-white font-medium py-2 rounded-md transition"
-          >
-            Register
-          </button>
-        </form>
+        </Field>
 
-        <p className="text-sm text-gray-600 text-center mt-4">
-          Already have an account?{" "}
-          <Link to="/login" className="text-green-600 font-medium hover:underline">
-            Login here
-          </Link>
-        </p>
-      </div>
-    </div>
+        <button type="submit" disabled={loading} className="btn btn-primary btn-lg w-full">
+          {loading ? (
+            <>
+              <Spinner /> Creating account…
+            </>
+          ) : (
+            <>
+              Create account <ArrowRightIcon className="h-4 w-4" />
+            </>
+          )}
+        </button>
+      </form>
+    </AuthLayout>
   );
 }

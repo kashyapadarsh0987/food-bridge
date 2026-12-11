@@ -1,0 +1,201 @@
+import { UrgencyBadge, StatusBadge } from "./ui/Badges";
+import Avatar from "./ui/Avatar";
+import { Spinner } from "./ui/Feedback";
+import {
+  CheckCircleIcon,
+  CheckIcon,
+  ClockIcon,
+  InboxIcon,
+  MailIcon,
+  MapPinIcon,
+  PhoneIcon,
+  SparklesIcon,
+  UsersIcon,
+  UtensilsIcon,
+} from "./ui/Icons";
+import { formatDateTime, timeAgo, timeUntil } from "../lib/format";
+
+const urgencyAccent = {
+  Urgent: "before:bg-red-500",
+  Moderate: "before:bg-amber-400",
+  Low: "before:bg-emerald-400",
+};
+
+export default function DonationCard({
+  donation: d,
+  user,
+  requested,
+  requesting,
+  onRequest,
+  requestsState,
+  onToggleRequests,
+  approvingId,
+  onApprove,
+}) {
+  const expiry = timeUntil(d.expiryTime);
+  const isMine = user?.role === "donor" && d.donor?._id === user.id;
+  const canRequest = user?.role === "receiver" && d.status === "available";
+  const canManage = isMine && d.status === "available";
+  const aiFailed = d.safetyTip === "Could not generate tip right now.";
+  const hasAi = d.estimatedMeals || (d.safetyTip && !aiFailed) || d.urgencyReason;
+
+  const expiryTone = expiry.expired
+    ? "text-slate-400"
+    : expiry.hours < 6
+    ? "text-red-600 font-semibold"
+    : expiry.hours < 24
+    ? "text-amber-600 font-medium"
+    : "text-slate-600";
+
+  return (
+    <article
+      className={`card relative flex flex-col overflow-hidden p-5 transition hover:shadow-lift before:absolute before:inset-y-0 before:left-0 before:w-1 ${
+        urgencyAccent[d.urgency] || "before:bg-slate-300"
+      } ${d.status !== "available" ? "opacity-90" : ""}`}
+    >
+      {/* Header */}
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="truncate text-lg font-semibold text-slate-900">{d.foodType}</h3>
+            {isMine && <span className="badge bg-slate-900 text-white ring-slate-900">Yours</span>}
+          </div>
+          <p className="mt-0.5 text-sm font-medium text-slate-500">{d.quantity}</p>
+        </div>
+        <UrgencyBadge urgency={d.urgency} />
+      </div>
+
+      {d.description && <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-slate-600">{d.description}</p>}
+
+      {/* Meta */}
+      <dl className="mt-4 space-y-2 text-sm">
+        {d.pickupAddress && (
+          <div className="flex items-start gap-2 text-slate-600">
+            <MapPinIcon className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+            <dt className="sr-only">Pickup address</dt>
+            <dd>{d.pickupAddress}</dd>
+          </div>
+        )}
+        <div className="flex items-start gap-2">
+          <ClockIcon className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+          <dt className="sr-only">Best before</dt>
+          <dd className="text-slate-600">
+            Best before {formatDateTime(d.expiryTime)}
+            {d.status === "available" && <span className={`ml-1.5 ${expiryTone}`}>· {expiry.label}</span>}
+          </dd>
+        </div>
+      </dl>
+
+      {/* AI insights */}
+      {hasAi && (
+        <div className="mt-4 rounded-xl bg-gradient-to-br from-brand-50 to-emerald-50/30 p-4 ring-1 ring-inset ring-brand-100">
+          <div className="flex items-center justify-between gap-3">
+            <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-brand-700">
+              <SparklesIcon className="h-4 w-4" /> AI insights
+            </p>
+            {d.estimatedMeals ? (
+              <p className="flex items-center gap-1.5 text-sm text-slate-600">
+                <UtensilsIcon className="h-4 w-4 text-brand-600" />
+                <span className="text-lg font-bold text-slate-900">~{d.estimatedMeals}</span> meals
+              </p>
+            ) : null}
+          </div>
+          {d.safetyTip && !aiFailed && <p className="mt-2 text-sm leading-relaxed text-slate-700">{d.safetyTip}</p>}
+          {d.urgencyReason && d.urgencyReason !== "Could not classify automatically." && (
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
+              <span className="font-medium text-slate-600">Why {String(d.urgency || "").toLowerCase()}:</span> {d.urgencyReason}
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* Footer */}
+      <div className="mt-auto pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Avatar name={d.donor?.name || "?"} size="sm" />
+            <div className="min-w-0 leading-tight">
+              <p className="truncate text-sm font-medium text-slate-800">{d.donor?.name || "Unknown donor"}</p>
+              <p className="text-xs text-slate-400">{d.createdAt ? `Posted ${timeAgo(d.createdAt)}` : "Donor"}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <StatusBadge status={d.status === "available" && expiry.expired ? "expired" : d.status} />
+          </div>
+        </div>
+
+        {canRequest && (
+          <div className="mt-4">
+            {requested ? (
+              <div className="flex items-center justify-center gap-2 rounded-lg bg-brand-50 px-4 py-2.5 text-sm font-semibold text-brand-700">
+                <CheckCircleIcon className="h-4 w-4" /> Request sent · awaiting donor
+              </div>
+            ) : (
+              <button onClick={() => onRequest(d._id)} disabled={requesting} className="btn btn-primary w-full">
+                {requesting ? <Spinner /> : <InboxIcon className="h-4 w-4" />}
+                {requesting ? "Sending request…" : "Request this donation"}
+              </button>
+            )}
+          </div>
+        )}
+
+        {canManage && (
+          <div className="mt-4">
+            <button onClick={() => onToggleRequests(d._id)} className="btn btn-secondary w-full">
+              {requestsState?.loading ? <Spinner /> : <UsersIcon className="h-4 w-4" />}
+              {requestsState?.open
+                ? "Hide requests"
+                : requestsState?.items
+                ? `View requests (${requestsState.items.length})`
+                : "View requests"}
+            </button>
+
+            {requestsState?.open && requestsState.items && (
+              <div className="mt-3 animate-fade-in rounded-xl border border-slate-200 bg-slate-50/60">
+                {requestsState.items.length === 0 ? (
+                  <p className="px-4 py-5 text-center text-sm text-slate-500">
+                    No requests yet. Verified NGOs and volunteers will appear here.
+                  </p>
+                ) : (
+                  <>
+                    <ul className="divide-y divide-slate-200">
+                      {requestsState.items.map((r) => (
+                        <li key={r._id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                          <Avatar name={r.receiver?.name || "?"} size="sm" />
+                          <div className="min-w-0 flex-1 text-sm">
+                            <p className="truncate font-semibold text-slate-900">{r.receiver?.name}</p>
+                            <p className="flex items-center gap-1 truncate text-xs text-slate-500">
+                              <MailIcon className="h-3.5 w-3.5" /> {r.receiver?.email}
+                            </p>
+                            {r.receiver?.phone && (
+                              <p className="flex items-center gap-1 text-xs text-slate-500">
+                                <PhoneIcon className="h-3.5 w-3.5" /> {r.receiver.phone}
+                              </p>
+                            )}
+                          </div>
+                          <button
+                            onClick={() => onApprove(r._id, d._id)}
+                            disabled={!!approvingId}
+                            className="btn btn-primary btn-sm"
+                          >
+                            {approvingId === r._id ? <Spinner className="h-3.5 w-3.5" /> : <CheckIcon className="h-3.5 w-3.5" />}
+                            Approve
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                    {requestsState.items.length > 1 && (
+                      <p className="border-t border-slate-200 px-4 py-2.5 text-xs text-slate-500">
+                        Approving one request marks this donation as claimed and declines the others.
+                      </p>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </article>
+  );
+}

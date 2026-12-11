@@ -1,11 +1,24 @@
 import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, useLocation, Link, Navigate } from "react-router-dom";
 import api from "../api";
+import AuthLayout from "../components/layout/AuthLayout";
+import { Field, IconInput, PasswordInput } from "../components/ui/FormField";
+import { Alert, Spinner } from "../components/ui/Feedback";
+import { ArrowRightIcon, LockIcon, MailIcon } from "../components/ui/Icons";
+import { getUser, setSession } from "../lib/session";
 
 export default function Login() {
   const [form, setForm] = useState({ email: "", password: "" });
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
+  const registered = location.state?.registered;
+  const registeredRole = location.state?.role;
+
+  if (getUser() && localStorage.getItem("token")) {
+    return <Navigate to="/donations" replace />;
+  }
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -14,63 +27,83 @@ export default function Login() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    setLoading(true);
     try {
       const { data } = await api.post("/auth/login", form);
-      localStorage.setItem("token", data.token);
-      localStorage.setItem("user", JSON.stringify(data.user));
-      navigate("/donations");
+      setSession(data.token, data.user);
+      const from = location.state?.from;
+      navigate(from && from !== "/login" ? from : "/donations", { replace: true });
     } catch (err) {
-      setError(err.response?.data?.message || "Login failed");
+      setError(err.response?.data?.message || "Login failed. Please check your connection and try again.");
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
-      <div className="w-full max-w-sm bg-white p-8 rounded-xl shadow-md">
-        <h2 className="text-2xl font-bold text-gray-800 mb-6 text-center">
-          Login to FoodBridge
-        </h2>
+    <AuthLayout
+      title="Welcome back"
+      subtitle="Log in to post donations, request food or manage the platform."
+      footer={
+        <>
+          New to FoodBridge?{" "}
+          <Link to="/register" className="font-semibold text-brand-600 hover:text-brand-700">
+            Create an account
+          </Link>
+        </>
+      }
+    >
+      {registered && (
+        <Alert type="success" title="Account created" className="mb-6">
+          {registeredRole === "receiver"
+            ? "Log in to browse donations. You can request food once an admin verifies your organisation."
+            : "Log in with your new account to get started."}
+        </Alert>
+      )}
+      {error && (
+        <Alert type="error" className="mb-6">
+          {error}
+        </Alert>
+      )}
 
-        {error && (
-          <p className="bg-red-50 text-red-600 text-sm rounded-md px-3 py-2 mb-4">
-            {error}
-          </p>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <input
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <Field label="Email address" htmlFor="email">
+          <IconInput
+            id="email"
+            icon={MailIcon}
             type="email"
             name="email"
-            placeholder="Email"
+            autoComplete="email"
+            placeholder="you@example.com"
             value={form.email}
             onChange={handleChange}
             required
-            className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-green-500"
           />
-          <input
-            type="password"
+        </Field>
+        <Field label="Password" htmlFor="password">
+          <PasswordInput
+            id="password"
+            icon={LockIcon}
             name="password"
-            placeholder="Password"
+            autoComplete="current-password"
+            placeholder="Enter your password"
             value={form.password}
             onChange={handleChange}
             required
-            className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-green-500"
           />
-          <button
-            type="submit"
-            className="w-full bg-green-600 hover:bg-green-700 text-white font-medium py-2 rounded-md transition"
-          >
-            Login
-          </button>
-        </form>
-
-        <p className="text-sm text-gray-600 text-center mt-4">
-          Don't have an account?{" "}
-          <Link to="/register" className="text-green-600 font-medium hover:underline">
-            Register here
-          </Link>
-        </p>
-      </div>
-    </div>
+        </Field>
+        <button type="submit" disabled={loading} className="btn btn-primary btn-lg w-full">
+          {loading ? (
+            <>
+              <Spinner /> Logging in…
+            </>
+          ) : (
+            <>
+              Log in <ArrowRightIcon className="h-4 w-4" />
+            </>
+          )}
+        </button>
+      </form>
+    </AuthLayout>
   );
 }

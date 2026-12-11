@@ -1,72 +1,214 @@
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import api from "../api";
+import PageHeader from "../components/layout/PageHeader";
+import Avatar from "../components/ui/Avatar";
+import { UrgencyBadge, StatusBadge } from "../components/ui/Badges";
+import { useToast } from "../components/ui/toast-context";
+import { Alert, EmptyState, Spinner, StatCard } from "../components/ui/Feedback";
+import {
+  ArrowRightIcon,
+  CheckCircleIcon,
+  CheckIcon,
+  ClockIcon,
+  MailIcon,
+  PackageIcon,
+  PhoneIcon,
+  RefreshIcon,
+  ShieldIcon,
+  UsersIcon,
+  UtensilsIcon,
+} from "../components/ui/Icons";
+import { formatDate, timeAgo } from "../lib/format";
 
 export default function Admin() {
+  const { notify } = useToast();
   const [pending, setPending] = useState([]);
+  const [donations, setDonations] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const navigate = useNavigate();
+  const [approvingId, setApprovingId] = useState(null);
+  const [approvedCount, setApprovedCount] = useState(0);
 
-  const user = JSON.parse(localStorage.getItem("user") || "null");
-
-  useEffect(() => {
-    if (!user) return navigate("/login");
-    if (user.role !== "admin") return navigate("/donations");
-  }, []);
-
-  const loadPending = async () => {
+  const loadPending = useCallback(async () => {
     try {
       const { data } = await api.get("/admin/unverified");
       setPending(data);
-    } catch (err) {
+      setError("");
+    } catch {
       setError("Failed to load pending receivers");
     }
-  };
-
-  useEffect(() => {
-    loadPending();
   }, []);
 
-  const handleApprove = async (id) => {
+  const loadDonations = useCallback(async () => {
     try {
-      await api.patch(`/admin/verify/${id}`);
+      const { data } = await api.get("/donations");
+      setDonations(data);
+    } catch {
+      // Overview numbers are secondary; the approvals list still works.
+    }
+  }, []);
+
+  const loadAll = useCallback(async () => {
+    setLoading(true);
+    await Promise.all([loadPending(), loadDonations()]);
+    setLoading(false);
+  }, [loadPending, loadDonations]);
+
+  useEffect(() => {
+    loadAll();
+  }, [loadAll]);
+
+  const handleApprove = async (u) => {
+    setApprovingId(u._id);
+    try {
+      await api.patch(`/admin/verify/${u._id}`);
+      setApprovedCount((c) => c + 1);
+      notify({ type: "success", title: "Receiver verified", message: `${u.name} can now request donations.` });
       loadPending();
     } catch (err) {
-      alert(err.response?.data?.message || "Failed to approve");
+      notify({ type: "error", title: "Couldn't approve", message: err.response?.data?.message || "Failed to approve" });
+    } finally {
+      setApprovingId(null);
     }
   };
 
+  const available = donations.filter((d) => d.status === "available");
+  const meals = donations.reduce((s, d) => s + (Number(d.estimatedMeals) || 0), 0);
+  const recent = donations.slice(0, 6);
+
   return (
-    <div className="min-h-screen bg-gray-50 px-4 py-8">
-      <div className="max-w-2xl mx-auto">
-        <h1 className="text-2xl font-bold text-gray-800 mb-6">Admin Dashboard</h1>
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+      <PageHeader
+        eyebrow="Admin console"
+        title="Keep FoodBridge trusted"
+        description="Verify NGOs and volunteers before they can request food, and keep an eye on platform activity."
+        actions={
+          <button onClick={loadAll} className="btn btn-secondary">
+            <RefreshIcon className="h-4 w-4" /> Refresh
+          </button>
+        }
+      />
 
-        {error && (
-          <p className="bg-red-50 text-red-600 text-sm rounded-md px-3 py-2 mb-4">{error}</p>
-        )}
+      <div className="mt-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatCard label="Pending verifications" value={pending.length} icon={ShieldIcon} tone={pending.length ? "amber" : "brand"} loading={loading} hint={approvedCount ? `${approvedCount} approved this session` : undefined} />
+        <StatCard label="Total donations" value={donations.length} icon={PackageIcon} tone="brand" loading={loading} />
+        <StatCard label="Available now" value={available.length} icon={ClockIcon} tone="sky" loading={loading} />
+        <StatCard label="Meals listed (est.)" value={meals.toLocaleString()} icon={UtensilsIcon} tone="violet" loading={loading} />
+      </div>
 
-        <h2 className="text-lg font-semibold text-gray-800 mb-3">Pending Receiver Approvals</h2>
+      <div className="mt-10 grid gap-8 lg:grid-cols-[1.6fr_1fr]">
+        {/* Pending approvals */}
+        <section>
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
+              Pending receiver approvals
+              {pending.length > 0 && <span className="badge bg-amber-50 text-amber-700 ring-amber-600/20">{pending.length}</span>}
+            </h2>
+          </div>
 
-        {pending.length === 0 && (
-          <p className="text-gray-500 bg-white rounded-xl shadow-sm p-5">No pending approvals right now.</p>
-        )}
-
-        <div className="space-y-3">
-          {pending.map((u) => (
-            <div key={u._id} className="bg-white rounded-xl shadow-sm p-5 flex justify-between items-center">
-              <div>
-                <p className="font-semibold text-gray-800">{u.name}</p>
-                <p className="text-sm text-gray-500">{u.email}</p>
-              </div>
-              <button
-                onClick={() => handleApprove(u._id)}
-                className="bg-green-600 hover:bg-green-700 text-white text-sm font-medium px-4 py-2 rounded-md transition"
-              >
-                Approve
-              </button>
+          {error ? (
+            <Alert type="error" title="Couldn't load approvals" action={<button onClick={loadAll} className="btn btn-secondary btn-sm">Try again</button>}>
+              {error}.
+            </Alert>
+          ) : loading ? (
+            <div className="card divide-y divide-slate-100">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <div key={i} className="flex animate-pulse items-center gap-4 p-5">
+                  <div className="h-10 w-10 rounded-full bg-slate-100" />
+                  <div className="flex-1 space-y-2">
+                    <div className="h-4 w-40 rounded bg-slate-100" />
+                    <div className="h-3 w-56 rounded bg-slate-100" />
+                  </div>
+                  <div className="h-8 w-24 rounded-lg bg-slate-100" />
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
+          ) : pending.length === 0 ? (
+            <EmptyState
+              icon={CheckCircleIcon}
+              title="You're all caught up"
+              description="No receivers are waiting for verification right now. New NGO and volunteer sign-ups will appear here."
+            />
+          ) : (
+            <ul className="card divide-y divide-slate-100 overflow-hidden">
+              {pending.map((u) => (
+                <li key={u._id} className="flex flex-col gap-4 p-5 transition hover:bg-slate-50/60 sm:flex-row sm:items-center">
+                  <div className="flex min-w-0 flex-1 items-center gap-4">
+                    <Avatar name={u.name} />
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-slate-900">{u.name}</p>
+                      <div className="mt-0.5 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-500">
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          <MailIcon className="h-4 w-4 shrink-0" />
+                          <span className="truncate">{u.email}</span>
+                        </span>
+                        {u.phone && (
+                          <span className="flex items-center gap-1.5">
+                            <PhoneIcon className="h-4 w-4" /> {u.phone}
+                          </span>
+                        )}
+                      </div>
+                      {u.createdAt && (
+                        <p className="mt-1 text-xs text-slate-400">
+                          Signed up {formatDate(u.createdAt)} · {timeAgo(u.createdAt)}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <button onClick={() => handleApprove(u)} disabled={!!approvingId} className="btn btn-primary shrink-0">
+                    {approvingId === u._id ? <Spinner /> : <CheckIcon className="h-4 w-4" />}
+                    {approvingId === u._id ? "Verifying…" : "Verify receiver"}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <p className="mt-4 flex items-start gap-2 text-xs text-slate-500">
+            <UsersIcon className="mt-0.5 h-4 w-4 shrink-0" />
+            Verified receivers can request donations. Check that the organisation is genuine before approving.
+          </p>
+        </section>
+
+        {/* Recent activity */}
+        <section>
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-lg font-semibold text-slate-900">Recent donations</h2>
+            <Link to="/donations" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-600 hover:text-brand-700">
+              View all <ArrowRightIcon className="h-4 w-4" />
+            </Link>
+          </div>
+          <div className="card overflow-hidden">
+            {loading ? (
+              <div className="space-y-4 p-5">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <div key={i} className="h-10 animate-pulse rounded-lg bg-slate-100" />
+                ))}
+              </div>
+            ) : recent.length === 0 ? (
+              <p className="p-6 text-center text-sm text-slate-500">No donations yet.</p>
+            ) : (
+              <ul className="divide-y divide-slate-100">
+                {recent.map((d) => (
+                  <li key={d._id} className="flex items-center gap-3 px-5 py-3.5">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-slate-900">{d.foodType}</p>
+                      <p className="truncate text-xs text-slate-500">
+                        {d.quantity} · {d.donor?.name || "Unknown donor"}
+                        {d.createdAt ? ` · ${timeAgo(d.createdAt)}` : ""}
+                      </p>
+                    </div>
+                    <div className="flex flex-col items-end gap-1.5">
+                      <UrgencyBadge urgency={d.urgency} />
+                      <StatusBadge status={d.status} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </section>
       </div>
     </div>
   );
