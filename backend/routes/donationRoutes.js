@@ -4,6 +4,7 @@ const DonationPhoto = require("../models/DonationPhoto");
 const { protect, authorize } = require("../middleware/auth");
 const estimateMeals = require("../utils/estimateMeals");
 const classifyUrgency = require("../utils/classifyUrgency");
+const geocodeAddress = require("../utils/geocode");
 
 const router = express.Router();
 
@@ -71,8 +72,12 @@ router.post("/", protect, authorize("donor"), async (req, res) => {
       }
     }
 
-    const { estimatedMeals, safetyTip } = await estimateMeals(foodType, quantity);
-    const { urgency, reason } = await classifyUrgency(foodType, expiryTime);
+    const [{ estimatedMeals, safetyTip }, { urgency, reason }, location] = await Promise.all([
+      estimateMeals(foodType, quantity),
+      classifyUrgency(foodType, expiryTime),
+      // No pin from the donor? Place it on the map from the address instead.
+      parseLocation(req.body.location) || geocodeAddress(pickupAddress),
+    ]);
 
     const donation = await Donation.create({
       foodType,
@@ -81,7 +86,7 @@ router.post("/", protect, authorize("donor"), async (req, res) => {
       pickupAddress,
       expiryTime,
       weightKg: parseWeight(req.body.weightKg),
-      location: parseLocation(req.body.location),
+      location: location || undefined,
       donor: req.user.id,
       estimatedMeals,
       safetyTip,

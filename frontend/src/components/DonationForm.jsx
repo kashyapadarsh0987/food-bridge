@@ -3,7 +3,7 @@ import { Field } from "./ui/FormField";
 import { Alert, Spinner } from "./ui/Feedback";
 import { CameraIcon, CrosshairIcon, MapPinIcon, SearchIcon, SparklesIcon, TrashIcon } from "./ui/Icons";
 import { compressImage } from "../lib/image";
-import { getCurrentPosition, searchAddress } from "../lib/geo";
+import { getCurrentPosition, reverseGeocode, searchAddress } from "../lib/geo";
 
 const LocationPicker = lazy(() => import("./map/LocationPicker"));
 
@@ -32,6 +32,7 @@ export default function DonationForm({ onSubmit, onCancel }) {
   const [showMap, setShowMap] = useState(false);
   const [locBusy, setLocBusy] = useState("");
   const [locError, setLocError] = useState("");
+  const [locNote, setLocNote] = useState("");
   const fileRef = useRef(null);
 
   const handlePhoto = async (e) => {
@@ -49,17 +50,43 @@ export default function DonationForm({ onSubmit, onCancel }) {
     }
   };
 
+  // Fill the address box from a map position, unless the donor already typed one.
+  const fillAddressFrom = async (pos, { overwrite = false } = {}) => {
+    if (!overwrite && form.pickupAddress.trim()) return;
+    setLocNote("Looking up the address…");
+    try {
+      const address = await reverseGeocode(pos);
+      if (address) {
+        setForm((f) => (overwrite || !f.pickupAddress.trim() ? { ...f, pickupAddress: address } : f));
+        setLocNote("Address filled in from your location. Add a flat or shop number if needed.");
+      } else {
+        setLocNote("Pin set, but we couldn't find a street address. Please type it in.");
+      }
+    } catch {
+      setLocNote("Pin set, but the address lookup didn't work. Please type the address in.");
+    }
+  };
+
   const useMyLocation = async () => {
     setLocError("");
+    setLocNote("");
     setLocBusy("gps");
     try {
-      setLocation(await getCurrentPosition());
+      const pos = await getCurrentPosition();
+      setLocation(pos);
       setShowMap(true);
+      setLocBusy("");
+      await fillAddressFrom(pos, { overwrite: true });
     } catch (err) {
       setLocError(err.message);
     } finally {
       setLocBusy("");
     }
+  };
+
+  const handlePin = (pos) => {
+    setLocation(pos);
+    fillAddressFrom(pos);
   };
 
   const findAddress = async () => {
@@ -68,6 +95,7 @@ export default function DonationForm({ onSubmit, onCancel }) {
       return;
     }
     setLocError("");
+    setLocNote("");
     setLocBusy("search");
     try {
       setLocation(await searchAddress(form.pickupAddress));
@@ -205,10 +233,11 @@ export default function DonationForm({ onSubmit, onCancel }) {
           )}
         </div>
         {locError && <p className="mt-1.5 text-xs text-red-600">{locError}</p>}
+        {!locError && locNote && <p className="mt-1.5 text-xs text-slate-500">{locNote}</p>}
         {showMap && (
           <div className="mt-3">
             <Suspense fallback={<div className="h-56 animate-pulse rounded-xl bg-slate-100" />}>
-              <LocationPicker value={location} onChange={setLocation} />
+              <LocationPicker value={location} onChange={handlePin} />
             </Suspense>
             <div className="mt-1.5 flex items-center justify-between gap-3 text-xs text-slate-500">
               <span>Tap the map or drag the pin to the exact pickup spot.</span>

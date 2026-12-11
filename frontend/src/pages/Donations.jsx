@@ -25,6 +25,7 @@ import { getUser } from "../lib/session";
 import { timeUntil } from "../lib/format";
 import { isDone, isInProgress, isOpen } from "../lib/status";
 import { distanceKm, getCurrentPosition, hasLocation } from "../lib/geo";
+import useDonationLocations from "../lib/useDonationLocations";
 
 const DonationMap = lazy(() => import("../components/map/DonationMap"));
 
@@ -217,7 +218,9 @@ export default function Donations() {
     [donations, user?.role, user?.id]
   );
 
-  const scoped = user?.role === "donor" && scope === "mine" ? mine : donations;
+  const scopedRaw = user?.role === "donor" && scope === "mine" ? mine : donations;
+  // Fill in map positions from the address for donations saved without a pin.
+  const scoped = useDonationLocations(scopedRaw, view === "map" || sort === "nearest");
 
   const counts = useMemo(
     () => ({
@@ -406,7 +409,10 @@ export default function Donations() {
                 ].map(({ value, label, Icon }) => (
                   <button
                     key={value}
-                    onClick={() => setView(value)}
+                    onClick={() => {
+                      setView(value);
+                      if (value === "map" && !userLocation && !locating) locate();
+                    }}
                     aria-pressed={view === value}
                     className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition ${
                       view === value ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"
@@ -488,8 +494,8 @@ export default function Donations() {
             </Suspense>
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
               <p>
-                Showing {visibleDonations.filter(hasLocation).length} of {visibleDonations.length} donations. Only donations
-                with a map pin appear here.
+                Showing {visibleDonations.filter(hasLocation).length} of {visibleDonations.length} donations on the map.
+                Donations without a pin are placed by their address; ones whose address can't be found are left off.
               </p>
               {!userLocation && (
                 <button onClick={locate} disabled={locating} className="btn btn-secondary btn-sm">

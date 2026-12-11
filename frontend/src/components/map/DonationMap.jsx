@@ -14,7 +14,7 @@ const popupContent = (d, userLocation, onOpen) => {
   qty.textContent = [d.quantity, d.urgency].filter(Boolean).join(" · ");
   qty.style.cssText = "margin:2px 0 0;font-size:12px;color:#64748b";
   const addr = document.createElement("p");
-  addr.textContent = d.pickupAddress || "";
+  addr.textContent = (d.pickupAddress || "") + (d.approxLocation ? " (placed by address)" : "");
   addr.style.cssText = "margin:6px 0 0;font-size:12px;color:#334155";
   el.append(title, qty, addr);
   const km = distanceKm(userLocation, d.location);
