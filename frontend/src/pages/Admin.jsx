@@ -12,14 +12,15 @@ import {
   CheckIcon,
   ClockIcon,
   MailIcon,
-  PackageIcon,
   PhoneIcon,
   RefreshIcon,
+  ScaleIcon,
   ShieldIcon,
   UsersIcon,
   UtensilsIcon,
 } from "../components/ui/Icons";
 import { formatDate, timeAgo } from "../lib/format";
+import { isOpen } from "../lib/status";
 
 export default function Admin() {
   const { notify } = useToast();
@@ -29,6 +30,7 @@ export default function Admin() {
   const [error, setError] = useState("");
   const [approvingId, setApprovingId] = useState(null);
   const [approvedCount, setApprovedCount] = useState(0);
+  const [impact, setImpact] = useState(null);
 
   const loadPending = useCallback(async () => {
     try {
@@ -49,11 +51,20 @@ export default function Admin() {
     }
   }, []);
 
+  const loadImpact = useCallback(async () => {
+    try {
+      const { data } = await api.get("/stats/me");
+      setImpact(data);
+    } catch {
+      setImpact(null);
+    }
+  }, []);
+
   const loadAll = useCallback(async () => {
     setLoading(true);
-    await Promise.all([loadPending(), loadDonations()]);
+    await Promise.all([loadPending(), loadDonations(), loadImpact()]);
     setLoading(false);
-  }, [loadPending, loadDonations]);
+  }, [loadPending, loadDonations, loadImpact]);
 
   useEffect(() => {
     loadAll();
@@ -64,7 +75,7 @@ export default function Admin() {
     try {
       await api.patch(`/admin/verify/${u._id}`);
       setApprovedCount((c) => c + 1);
-      notify({ type: "success", title: "Receiver verified", message: `${u.name} can now request donations.` });
+      notify({ type: "success", title: "Receiver verified", message: `${u.name} can now request donations. We've emailed them.` });
       loadPending();
     } catch (err) {
       notify({ type: "error", title: "Couldn't approve", message: err.response?.data?.message || "Failed to approve" });
@@ -73,8 +84,7 @@ export default function Admin() {
     }
   };
 
-  const available = donations.filter((d) => d.status === "available");
-  const meals = donations.reduce((s, d) => s + (Number(d.estimatedMeals) || 0), 0);
+  const available = donations.filter(isOpen);
   const recent = donations.slice(0, 6);
 
   return (
@@ -92,9 +102,9 @@ export default function Admin() {
 
       <div className="mt-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label="Pending verifications" value={pending.length} icon={ShieldIcon} tone={pending.length ? "amber" : "brand"} loading={loading} hint={approvedCount ? `${approvedCount} approved this session` : undefined} />
-        <StatCard label="Total donations" value={donations.length} icon={PackageIcon} tone="brand" loading={loading} />
-        <StatCard label="Available now" value={available.length} icon={ClockIcon} tone="sky" loading={loading} />
-        <StatCard label="Meals listed (est.)" value={meals.toLocaleString()} icon={UtensilsIcon} tone="violet" loading={loading} />
+        <StatCard label="Open donations" value={available.length} icon={ClockIcon} tone="sky" loading={loading} hint={`${donations.length} posted in total`} />
+        <StatCard label="Meals rescued" value={(impact?.mealsRescued ?? 0).toLocaleString()} icon={UtensilsIcon} tone="brand" loading={loading} hint={`${impact?.donationsRescued ?? 0} donations collected`} />
+        <StatCard label="Food rescued" value={`${Number(impact?.kgRescued || 0).toLocaleString(undefined, { maximumFractionDigits: 1 })} kg`} icon={ScaleIcon} tone="violet" loading={loading} />
       </div>
 
       <div className="mt-10 grid gap-8 lg:grid-cols-[1.6fr_1fr]">

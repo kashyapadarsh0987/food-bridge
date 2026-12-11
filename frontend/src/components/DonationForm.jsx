@@ -1,9 +1,13 @@
-import { useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import { Field } from "./ui/FormField";
 import { Alert, Spinner } from "./ui/Feedback";
-import { SparklesIcon } from "./ui/Icons";
+import { CameraIcon, CrosshairIcon, MapPinIcon, SearchIcon, SparklesIcon, TrashIcon } from "./ui/Icons";
+import { compressImage } from "../lib/image";
+import { getCurrentPosition, searchAddress } from "../lib/geo";
 
-const empty = { foodType: "", quantity: "", description: "", pickupAddress: "", expiryTime: "" };
+const LocationPicker = lazy(() => import("./map/LocationPicker"));
+
+const empty = { foodType: "", quantity: "", weightKg: "", description: "", pickupAddress: "", expiryTime: "" };
 
 // Format a Date as the value a datetime-local input expects, in local time.
 const toLocalInput = (date) => {
@@ -22,6 +26,58 @@ export default function DonationForm({ onSubmit, onCancel }) {
   const [form, setForm] = useState(empty);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [photo, setPhoto] = useState(null); // data URL
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [location, setLocation] = useState(null); // { lat, lng }
+  const [showMap, setShowMap] = useState(false);
+  const [locBusy, setLocBusy] = useState("");
+  const [locError, setLocError] = useState("");
+  const fileRef = useRef(null);
+
+  const handlePhoto = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setError("");
+    setPhotoBusy(true);
+    try {
+      setPhoto(await compressImage(file));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
+  const useMyLocation = async () => {
+    setLocError("");
+    setLocBusy("gps");
+    try {
+      setLocation(await getCurrentPosition());
+      setShowMap(true);
+    } catch (err) {
+      setLocError(err.message);
+    } finally {
+      setLocBusy("");
+    }
+  };
+
+  const findAddress = async () => {
+    if (!form.pickupAddress.trim()) {
+      setLocError("Type the pickup address first.");
+      return;
+    }
+    setLocError("");
+    setLocBusy("search");
+    try {
+      setLocation(await searchAddress(form.pickupAddress));
+      setShowMap(true);
+    } catch (err) {
+      setLocError(err.message);
+    } finally {
+      setLocBusy("");
+    }
+  };
 
   const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
@@ -35,8 +91,16 @@ export default function DonationForm({ onSubmit, onCancel }) {
     setError("");
     setLoading(true);
     try {
-      await onSubmit(form);
+      await onSubmit({
+        ...form,
+        weightKg: form.weightKg ? Number(form.weightKg) : undefined,
+        location: location || undefined,
+        photo: photo || undefined,
+      });
       setForm(empty);
+      setPhoto(null);
+      setLocation(null);
+      setShowMap(false);
     } catch (err) {
       setError(err.response?.data?.message || "Failed to create donation");
     } finally {
@@ -76,6 +140,41 @@ export default function DonationForm({ onSubmit, onCancel }) {
         </Field>
       </div>
 
+      <div className="grid gap-5 sm:grid-cols-[1fr_2fr]">
+        <Field label="Approx. weight (kg)" htmlFor="weightKg" optional>
+          <input
+            id="weightKg"
+            className="input"
+            type="number"
+            name="weightKg"
+            min="0"
+            step="0.1"
+            placeholder="e.g. 8"
+            value={form.weightKg}
+            onChange={handleChange}
+          />
+        </Field>
+        <Field label="Photo" optional hint="A clear photo helps NGOs decide quickly.">
+          <input ref={fileRef} type="file" accept="image/*" capture="environment" className="sr-only" onChange={handlePhoto} />
+          {photo ? (
+            <div className="flex items-center gap-3">
+              <img src={photo} alt="Food preview" className="h-[2.65rem] w-16 rounded-lg object-cover ring-1 ring-slate-200" />
+              <button type="button" onClick={() => fileRef.current?.click()} className="btn btn-secondary btn-sm">
+                Change
+              </button>
+              <button type="button" onClick={() => setPhoto(null)} className="btn btn-ghost btn-sm text-red-600" aria-label="Remove photo">
+                <TrashIcon className="h-4 w-4" />
+              </button>
+            </div>
+          ) : (
+            <button type="button" onClick={() => fileRef.current?.click()} disabled={photoBusy} className="btn btn-secondary w-full">
+              {photoBusy ? <Spinner /> : <CameraIcon className="h-4 w-4" />}
+              {photoBusy ? "Preparing photo…" : "Add a photo"}
+            </button>
+          )}
+        </Field>
+      </div>
+
       <Field label="Pickup address" htmlFor="pickupAddress">
         <input
           id="pickupAddress"
@@ -87,6 +186,40 @@ export default function DonationForm({ onSubmit, onCancel }) {
           onChange={handleChange}
           required
         />
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <button type="button" onClick={useMyLocation} disabled={!!locBusy} className="btn btn-secondary btn-sm">
+            {locBusy === "gps" ? <Spinner className="h-3.5 w-3.5" /> : <CrosshairIcon className="h-3.5 w-3.5" />}
+            Use my location
+          </button>
+          <button type="button" onClick={findAddress} disabled={!!locBusy} className="btn btn-secondary btn-sm">
+            {locBusy === "search" ? <Spinner className="h-3.5 w-3.5" /> : <SearchIcon className="h-3.5 w-3.5" />}
+            Find address on map
+          </button>
+          {!showMap && (
+            <button type="button" onClick={() => setShowMap(true)} className="btn btn-ghost btn-sm">
+              <MapPinIcon className="h-3.5 w-3.5" /> Drop a pin
+            </button>
+          )}
+          {location && (
+            <span className="text-xs font-medium text-brand-700">Pin set · NGOs will see it on the map</span>
+          )}
+        </div>
+        {locError && <p className="mt-1.5 text-xs text-red-600">{locError}</p>}
+        {showMap && (
+          <div className="mt-3">
+            <Suspense fallback={<div className="h-56 animate-pulse rounded-xl bg-slate-100" />}>
+              <LocationPicker value={location} onChange={setLocation} />
+            </Suspense>
+            <div className="mt-1.5 flex items-center justify-between gap-3 text-xs text-slate-500">
+              <span>Tap the map or drag the pin to the exact pickup spot.</span>
+              {location && (
+                <button type="button" onClick={() => setLocation(null)} className="font-medium text-slate-600 hover:text-red-600">
+                  Remove pin
+                </button>
+              )}
+            </div>
+          </div>
+        )}
       </Field>
 
       <Field label="Best before" htmlFor="expiryTime" hint="When the food should be eaten by. This drives the urgency tag.">

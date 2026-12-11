@@ -1,4 +1,4 @@
-import { AlertIcon, ClockIcon, CheckCircleIcon } from "./Icons";
+import { AlertIcon, ClockIcon, CheckCircleIcon, InboxIcon, TruckIcon } from "./Icons";
 
 const urgencyStyles = {
   Urgent: { cls: "bg-red-50 text-red-700 ring-red-600/20", dot: "bg-red-500", pulse: true },
@@ -21,8 +21,11 @@ export function UrgencyBadge({ urgency }) {
 
 const statusStyles = {
   available: { cls: "bg-sky-50 text-sky-700 ring-sky-600/20", label: "Available", Icon: ClockIcon },
-  claimed: { cls: "bg-violet-50 text-violet-700 ring-violet-600/20", label: "Claimed", Icon: CheckCircleIcon },
-  completed: { cls: "bg-slate-100 text-slate-600 ring-slate-500/20", label: "Completed", Icon: CheckCircleIcon },
+  requested: { cls: "bg-amber-50 text-amber-700 ring-amber-600/20", label: "Requested", Icon: InboxIcon },
+  claimed: { cls: "bg-violet-50 text-violet-700 ring-violet-600/20", label: "Approved", Icon: CheckCircleIcon },
+  picked_up: { cls: "bg-indigo-50 text-indigo-700 ring-indigo-600/20", label: "Picked up", Icon: TruckIcon },
+  delivered: { cls: "bg-emerald-50 text-emerald-700 ring-emerald-600/20", label: "Delivered", Icon: CheckCircleIcon },
+  completed: { cls: "bg-emerald-50 text-emerald-700 ring-emerald-600/20", label: "Delivered", Icon: CheckCircleIcon },
   expired: { cls: "bg-slate-100 text-slate-500 ring-slate-500/20", label: "Expired", Icon: AlertIcon },
 };
 
@@ -45,4 +48,21 @@ export function RoleBadge({ role }) {
   };
   const labels = { donor: "Donor", receiver: "Receiver", admin: "Admin" };
   return <span className={`badge ${styles[role] || "bg-slate-50 text-slate-600 ring-slate-500/20"}`}>{labels[role] || role}</span>;
+}
+
+const requestStyles = {
+  pending: { cls: "bg-amber-50 text-amber-700 ring-amber-600/20", label: "Awaiting donor", Icon: ClockIcon },
+  approved: { cls: "bg-brand-50 text-brand-700 ring-brand-600/20", label: "Approved for you", Icon: CheckCircleIcon },
+  rejected: { cls: "bg-slate-100 text-slate-500 ring-slate-500/20", label: "Not selected", Icon: AlertIcon },
+};
+
+export function RequestBadge({ status }) {
+  const s = requestStyles[status] || requestStyles.pending;
+  const { Icon } = s;
+  return (
+    <span className={`badge ${s.cls}`}>
+      <Icon className="h-3.5 w-3.5" />
+      {s.label}
+    </span>
+  );
 }

@@ -7,6 +7,7 @@ import Login from "./pages/Login";
 import Register from "./pages/Register";
 import Donations from "./pages/Donations";
 import Admin from "./pages/Admin";
+import MyRequests from "./pages/MyRequests";
 
 function App() {
   return (
@@ -24,6 +25,14 @@ function App() {
             }
           >
             <Route path="/donations" element={<Donations />} />
+            <Route
+              path="/my-requests"
+              element={
+                <ProtectedRoute roles={["receiver"]}>
+                  <MyRequests />
+                </ProtectedRoute>
+              }
+            />
             <Route
               path="/admin"
               element={

@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import api from "../api";
 import Logo from "../components/ui/Logo";
 import { UrgencyBadge, StatusBadge } from "../components/ui/Badges";
 import {
@@ -6,6 +8,7 @@ import {
   BuildingIcon,
   ClockIcon,
   HandHeartIcon,
+  MapIcon,
   MapPinIcon,
   ShieldIcon,
   SparklesIcon,
@@ -28,7 +31,7 @@ const steps = [
   {
     icon: TruckIcon,
     title: "Verified NGOs pick it up",
-    text: "Receivers request a donation, the donor approves one, and the food reaches people.",
+    text: "Receivers request a donation, the donor approves one, and every pickup is tracked until the food is delivered.",
   },
 ];
 
@@ -53,7 +56,34 @@ const features = [
     title: "Verified receivers",
     text: "Admins verify every NGO and volunteer before they can request food.",
   },
+  {
+    icon: TruckIcon,
+    title: "Pickup tracking",
+    text: "Follow each donation from Available to Requested, Picked up and Delivered, with email alerts along the way.",
+  },
+  {
+    icon: MapIcon,
+    title: "Photos and a live map",
+    text: "Donors add a photo and a pin, so NGOs can see what's on offer and find food closest to them.",
+  },
 ];
+
+const nf = (n, digits = 0) => Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: digits });
+
+function useImpact() {
+  const [impact, setImpact] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    api
+      .get("/stats/impact")
+      .then(({ data }) => alive && setImpact(data))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return impact;
+}
 
 function PreviewCard() {
   return (
@@ -93,6 +123,19 @@ function PreviewCard() {
 export default function Landing() {
   const user = getUser();
   const loggedIn = !!(user && localStorage.getItem("token"));
+  const impact = useImpact();
+  const hasImpact = impact && (impact.mealsRescued > 0 || impact.kgRescued > 0);
+  const heroStats = hasImpact
+    ? [
+        [nf(impact.mealsRescued), "Meals rescued"],
+        [`${nf(impact.kgRescued, 1)} kg`, "Food saved from waste"],
+        [nf(impact.verifiedNgos), "Verified NGOs"],
+      ]
+    : [
+        ["3 roles", "Donor, receiver, admin"],
+        ["AI", "Meals, urgency, safety"],
+        ["1 tap", "To request a pickup"],
+      ];
 
   return (
     <div className="min-h-screen bg-white">
@@ -148,12 +191,8 @@ export default function Landing() {
               )}
             </div>
             <div className="mt-10 grid max-w-md grid-cols-3 gap-6 border-t border-slate-200 pt-6">
-              {[
-                ["3 roles", "Donor, receiver, admin"],
-                ["AI", "Meals, urgency, safety"],
-                ["1 tap", "To request a pickup"],
-              ].map(([v, l]) => (
-                <div key={v}>
+              {heroStats.map(([v, l]) => (
+                <div key={l}>
                   <p className="text-xl font-bold text-slate-900">{v}</p>
                   <p className="mt-0.5 text-xs text-slate-500">{l}</p>
                 </div>
@@ -165,6 +204,25 @@ export default function Landing() {
           </div>
         </div>
       </section>
+
+      {/* Impact */}
+      {hasImpact && (
+        <section className="border-t border-slate-200/70 bg-brand-950 py-12" aria-label="Impact so far">
+          <div className="mx-auto grid max-w-7xl grid-cols-2 gap-8 px-4 text-center sm:px-6 lg:grid-cols-4 lg:px-8">
+            {[
+              [nf(impact.mealsRescued), "meals rescued"],
+              [`${nf(impact.kgRescued, 1)} kg`, "of food saved from waste"],
+              [nf(impact.donationsRescued), "donations collected"],
+              [nf(impact.verifiedNgos), "verified NGOs"],
+            ].map(([v, l]) => (
+              <div key={l}>
+                <p className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">{v}</p>
+                <p className="mt-1 text-sm text-brand-100/70">{l}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* How it works */}
       <section id="how" className="scroll-mt-16 border-y border-slate-200/70 bg-slate-50 py-20">

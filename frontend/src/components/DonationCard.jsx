@@ -1,4 +1,6 @@
+import { Link } from "react-router-dom";
 import { UrgencyBadge, StatusBadge } from "./ui/Badges";
+import StatusTracker from "./StatusTracker";
 import Avatar from "./ui/Avatar";
 import { Spinner } from "./ui/Feedback";
 import {
@@ -8,12 +10,16 @@ import {
   InboxIcon,
   MailIcon,
   MapPinIcon,
+  NavigationIcon,
   PhoneIcon,
   SparklesIcon,
   UsersIcon,
   UtensilsIcon,
 } from "./ui/Icons";
 import { formatDateTime, timeAgo, timeUntil } from "../lib/format";
+import { isOpen } from "../lib/status";
+import { formatDistance } from "../lib/geo";
+import { photoUrl } from "../api";
 
 const urgencyAccent = {
   Urgent: "before:bg-red-500",
@@ -22,9 +28,11 @@ const urgencyAccent = {
 };
 
 export default function DonationCard({
+  id,
   donation: d,
   user,
-  requested,
+  myRequest,
+  distance,
   requesting,
   onRequest,
   requestsState,
@@ -34,8 +42,10 @@ export default function DonationCard({
 }) {
   const expiry = timeUntil(d.expiryTime);
   const isMine = user?.role === "donor" && d.donor?._id === user.id;
-  const canRequest = user?.role === "receiver" && d.status === "available";
-  const canManage = isMine && d.status === "available";
+  const open = isOpen(d);
+  const canRequest = user?.role === "receiver" && open;
+  const canManage = isMine && open;
+  const image = photoUrl(d);
   const aiFailed = d.safetyTip === "Could not generate tip right now.";
   const hasAi = d.estimatedMeals || (d.safetyTip && !aiFailed) || d.urgencyReason;
 
@@ -49,10 +59,16 @@ export default function DonationCard({
 
   return (
     <article
-      className={`card relative flex flex-col overflow-hidden p-5 transition hover:shadow-lift before:absolute before:inset-y-0 before:left-0 before:w-1 ${
+      id={id}
+      className={`card relative scroll-mt-24 flex flex-col overflow-hidden p-5 transition hover:shadow-lift before:absolute before:inset-y-0 before:left-0 before:w-1 ${
         urgencyAccent[d.urgency] || "before:bg-slate-300"
-      } ${d.status !== "available" ? "opacity-90" : ""}`}
+      } ${!open ? "opacity-90" : ""}`}
     >
+      {image && (
+        <div className="-mx-5 -mt-5 mb-4 aspect-[16/9] overflow-hidden bg-slate-100">
+          <img src={image} alt={d.foodType} loading="lazy" className="h-full w-full object-cover" />
+        </div>
+      )}
       {/* Header */}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
@@ -81,10 +97,30 @@ export default function DonationCard({
           <dt className="sr-only">Best before</dt>
           <dd className="text-slate-600">
             Best before {formatDateTime(d.expiryTime)}
-            {d.status === "available" && <span className={`ml-1.5 ${expiryTone}`}>· {expiry.label}</span>}
+            {open && <span className={`ml-1.5 ${expiryTone}`}>· {expiry.label}</span>}
           </dd>
         </div>
+        {distance != null && (
+          <div className="flex items-start gap-2">
+            <NavigationIcon className="mt-0.5 h-4 w-4 shrink-0 text-brand-500" />
+            <dt className="sr-only">Distance</dt>
+            <dd className="font-medium text-brand-700">{formatDistance(distance)}</dd>
+          </div>
+        )}
       </dl>
+
+      {d.status !== "available" && (
+        <div className="mt-4 rounded-xl border border-slate-100 bg-slate-50/60 px-2 pb-2.5 pt-3">
+          <StatusTracker donation={d} compact />
+          {d.claimedBy?.name && (isMine || user?.role === "admin") && (
+            <p className="mt-2.5 text-center text-xs text-slate-500">
+              {d.status === "claimed" ? "Waiting for " : "Collected by "}
+              <span className="font-semibold text-slate-700">{d.claimedBy.name}</span>
+              {d.status === "claimed" ? " to confirm pickup" : ""}
+            </p>
+          )}
+        </div>
+      )}
 
       {/* AI insights */}
       {hasAi && (
@@ -120,16 +156,19 @@ export default function DonationCard({
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <StatusBadge status={d.status === "available" && expiry.expired ? "expired" : d.status} />
+            <StatusBadge status={open && expiry.expired ? "expired" : d.status} />
           </div>
         </div>
 
         {canRequest && (
           <div className="mt-4">
-            {requested ? (
-              <div className="flex items-center justify-center gap-2 rounded-lg bg-brand-50 px-4 py-2.5 text-sm font-semibold text-brand-700">
+            {myRequest ? (
+              <Link
+                to="/my-requests"
+                className="flex items-center justify-center gap-2 rounded-lg bg-brand-50 px-4 py-2.5 text-sm font-semibold text-brand-700 hover:bg-brand-100"
+              >
                 <CheckCircleIcon className="h-4 w-4" /> Request sent · awaiting donor
-              </div>
+              </Link>
             ) : (
               <button onClick={() => onRequest(d._id)} disabled={requesting} className="btn btn-primary w-full">
                 {requesting ? <Spinner /> : <InboxIcon className="h-4 w-4" />}
@@ -137,6 +176,12 @@ export default function DonationCard({
               </button>
             )}
           </div>
+        )}
+
+        {user?.role === "receiver" && !open && myRequest?.status === "approved" && (
+          <Link to="/my-requests" className="btn btn-primary mt-4 w-full">
+            <CheckCircleIcon className="h-4 w-4" /> Approved for you · track pickup
+          </Link>
         )}
 
         {canManage && (

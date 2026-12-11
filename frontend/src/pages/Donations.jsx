@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import api from "../api";
 import PageHeader from "../components/layout/PageHeader";
 import DonationCard from "../components/DonationCard";
@@ -10,29 +10,27 @@ import {
   AlertIcon,
   CheckCircleIcon,
   ClockIcon,
-  InboxIcon,
+  GridIcon,
+  MapIcon,
   PackageIcon,
   PlusIcon,
   RefreshIcon,
   SearchIcon,
+  ScaleIcon,
   ShieldIcon,
+  TruckIcon,
   UtensilsIcon,
 } from "../components/ui/Icons";
 import { getUser } from "../lib/session";
 import { timeUntil } from "../lib/format";
+import { isDone, isInProgress, isOpen } from "../lib/status";
+import { distanceKm, getCurrentPosition, hasLocation } from "../lib/geo";
+
+const DonationMap = lazy(() => import("../components/map/DonationMap"));
 
 const urgencyRank = { Urgent: 0, Moderate: 1, Low: 2 };
 
-// Receivers can't list their own requests through the API, so remember
-// which donations they've requested on this device to show "Request sent".
-const requestedKey = (id) => `fb_requested_${id}`;
-const loadRequested = (id) => {
-  try {
-    return new Set(JSON.parse(localStorage.getItem(requestedKey(id)) || "[]"));
-  } catch {
-    return new Set();
-  }
-};
+const formatKg = (kg) => `${Number(kg || 0).toLocaleString(undefined, { maximumFractionDigits: 1 })} kg`;
 
 function FilterTabs({ value, onChange, options }) {
   return (
@@ -67,10 +65,14 @@ export default function Donations() {
   const [requests, setRequests] = useState({}); // donationId -> { open, loading, items }
   const [approvingId, setApprovingId] = useState(null);
   const [requestingId, setRequestingId] = useState(null);
-  const [requested, setRequested] = useState(() => (user ? loadRequested(user.id) : new Set()));
+  const [myRequests, setMyRequests] = useState({}); // donationId -> request (receivers)
+  const [impact, setImpact] = useState(null);
+  const [view, setView] = useState("grid"); // grid | map
+  const [userLocation, setUserLocation] = useState(null);
+  const [locating, setLocating] = useState(false);
 
   const [scope, setScope] = useState("all"); // all | mine (donor)
-  const [status, setStatus] = useState(user?.role === "receiver" ? "available" : "all");
+  const [status, setStatus] = useState(user?.role === "receiver" ? "open" : "all");
   const [urgency, setUrgency] = useState("all");
   const [sort, setSort] = useState("newest");
   const [query, setQuery] = useState("");
@@ -87,9 +89,63 @@ export default function Donations() {
     }
   }, []);
 
-  useEffect(() => {
+  const loadMyRequests = useCallback(async () => {
+    if (user?.role !== "receiver") return;
+    try {
+      const { data } = await api.get("/requests/mine");
+      setMyRequests(Object.fromEntries(data.map((r) => [r.donation?._id, r])));
+    } catch {
+      // Not critical: cards just won't show "Request sent".
+    }
+  }, [user?.role]);
+
+  const loadImpact = useCallback(async () => {
+    try {
+      const { data } = await api.get("/stats/me");
+      setImpact(data);
+    } catch {
+      setImpact(null);
+    }
+  }, []);
+
+  const refresh = useCallback(() => {
     loadDonations();
-  }, [loadDonations]);
+    loadMyRequests();
+    loadImpact();
+  }, [loadDonations, loadMyRequests, loadImpact]);
+
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+
+  const locate = useCallback(async () => {
+    setLocating(true);
+    try {
+      const pos = await getCurrentPosition();
+      setUserLocation(pos);
+      return pos;
+    } catch (err) {
+      notify({ type: "error", title: "Couldn't find you", message: `${err.message}. Showing all donations instead.` });
+      return null;
+    } finally {
+      setLocating(false);
+    }
+  }, [notify]);
+
+  const handleSort = async (value) => {
+    setSort(value);
+    if (value === "nearest" && !userLocation) {
+      const pos = await locate();
+      if (!pos) setSort("newest");
+    }
+  };
+
+  const openFromMap = useCallback((d) => {
+    setView("grid");
+    setTimeout(() => {
+      document.getElementById(`donation-${d._id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 50);
+  }, []);
 
   const handleCreate = async (form) => {
     const { data } = await api.post("/donations", form);
@@ -103,24 +159,19 @@ export default function Donations() {
       message: bits.length ? `AI estimates ${bits.join(", ")}.` : "Receivers can now request it.",
     });
     loadDonations();
+    loadImpact();
   };
 
   const handleRequest = async (donationId) => {
     setRequestingId(donationId);
-    const markRequested = () => {
-      setRequested((prev) => {
-        const next = new Set(prev).add(donationId);
-        localStorage.setItem(requestedKey(user.id), JSON.stringify([...next]));
-        return next;
-      });
-    };
     try {
-      await api.post(`/requests/${donationId}`);
-      markRequested();
-      notify({ type: "success", title: "Request sent", message: "The donor will review it." });
+      const { data } = await api.post(`/requests/${donationId}`);
+      setMyRequests((m) => ({ ...m, [donationId]: data }));
+      notify({ type: "success", title: "Request sent", message: "The donor will get an email and review it. Track it in My requests." });
+      loadDonations();
     } catch (err) {
       const message = err.response?.data?.message || "Failed to send request";
-      if (/already requested/i.test(message)) markRequested();
+      if (/already requested/i.test(message)) loadMyRequests();
       notify({ type: "error", title: "Couldn't send request", message });
     } finally {
       setRequestingId(null);
@@ -150,7 +201,7 @@ export default function Donations() {
     setApprovingId(requestId);
     try {
       await api.patch(`/requests/${requestId}/approve`);
-      notify({ type: "success", title: "Request approved", message: "The donation is now claimed. Coordinate the pickup with the receiver." });
+      notify({ type: "success", title: "Request approved", message: "We've emailed the NGO. They'll confirm here once they pick it up." });
       setRequests((r) => ({ ...r, [donationId]: { ...r[donationId], open: false } }));
       loadDonations();
     } catch (err) {
@@ -171,17 +222,28 @@ export default function Donations() {
   const counts = useMemo(
     () => ({
       all: scoped.length,
-      available: scoped.filter((d) => d.status === "available").length,
-      claimed: scoped.filter((d) => d.status !== "available").length,
+      open: scoped.filter(isOpen).length,
+      progress: scoped.filter(isInProgress).length,
+      done: scoped.filter(isDone).length,
     }),
     [scoped]
   );
 
+  const withDistance = useMemo(
+    () =>
+      scoped.map((d) => ({
+        d,
+        km: userLocation && hasLocation(d) ? distanceKm(userLocation, d.location) : null,
+      })),
+    [scoped, userLocation]
+  );
+
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    let list = scoped.filter((d) => {
-      if (status === "available" && d.status !== "available") return false;
-      if (status === "claimed" && d.status === "available") return false;
+    let list = withDistance.filter(({ d }) => {
+      if (status === "open" && !isOpen(d)) return false;
+      if (status === "progress" && !isInProgress(d)) return false;
+      if (status === "done" && !isDone(d)) return false;
       if (urgency !== "all" && d.urgency !== urgency) return false;
       if (q) {
         const hay = [d.foodType, d.quantity, d.pickupAddress, d.description, d.donor?.name].filter(Boolean).join(" ").toLowerCase();
@@ -191,40 +253,46 @@ export default function Donations() {
     });
     if (sort === "urgent") {
       list = [...list].sort(
-        (a, b) =>
+        ({ d: a }, { d: b }) =>
           (urgencyRank[a.urgency] ?? 3) - (urgencyRank[b.urgency] ?? 3) ||
           new Date(a.expiryTime) - new Date(b.expiryTime)
       );
     } else if (sort === "expiry") {
-      list = [...list].sort((a, b) => new Date(a.expiryTime) - new Date(b.expiryTime));
+      list = [...list].sort(({ d: a }, { d: b }) => new Date(a.expiryTime) - new Date(b.expiryTime));
+    } else if (sort === "nearest") {
+      list = [...list].sort((a, b) => (a.km ?? Infinity) - (b.km ?? Infinity));
     }
     return list;
-  }, [scoped, status, urgency, sort, query]);
+  }, [withDistance, status, urgency, sort, query]);
+
+  const visibleDonations = useMemo(() => visible.map((v) => v.d), [visible]);
 
   const sumMeals = (list) => list.reduce((s, d) => s + (Number(d.estimatedMeals) || 0), 0);
-  const available = donations.filter((d) => d.status === "available");
+  const available = donations.filter(isOpen);
   const availableFresh = available.filter((d) => !timeUntil(d.expiryTime).expired);
+  const meals = (impact?.mealsRescued ?? 0).toLocaleString();
+  const kg = formatKg(impact?.kgRescued);
 
   const stats =
     user?.role === "donor"
       ? [
           { label: "Your donations", value: mine.length, icon: PackageIcon, tone: "brand" },
-          { label: "Waiting for pickup", value: mine.filter((d) => d.status === "available").length, icon: ClockIcon, tone: "amber" },
-          { label: "Claimed by NGOs", value: mine.filter((d) => d.status !== "available").length, icon: CheckCircleIcon, tone: "violet" },
-          { label: "Meals shared (est.)", value: sumMeals(mine).toLocaleString(), icon: UtensilsIcon, tone: "sky" },
+          { label: "Waiting for pickup", value: mine.filter((d) => isOpen(d) || d.status === "claimed").length, icon: ClockIcon, tone: "amber" },
+          { label: "Meals rescued", value: meals, icon: UtensilsIcon, tone: "sky", hint: "From food NGOs picked up" },
+          { label: "Food rescued", value: kg, icon: ScaleIcon, tone: "violet", hint: `${impact?.donationsRescued ?? 0} donations collected` },
         ]
       : user?.role === "receiver"
       ? [
-          { label: "Available now", value: availableFresh.length, icon: PackageIcon, tone: "brand" },
+          { label: "Available now", value: availableFresh.length, icon: PackageIcon, tone: "brand", hint: `About ${sumMeals(availableFresh).toLocaleString()} meals` },
           { label: "Urgent pickups", value: availableFresh.filter((d) => d.urgency === "Urgent").length, icon: AlertIcon, tone: "red" },
-          { label: "Meals available (est.)", value: sumMeals(availableFresh).toLocaleString(), icon: UtensilsIcon, tone: "sky" },
-          { label: "Requests you've sent", value: requested.size, icon: InboxIcon, tone: "violet", hint: "On this device" },
+          { label: "Pickups to collect", value: impact?.activePickups ?? 0, icon: TruckIcon, tone: "amber", hint: "Approved for you" },
+          { label: "Meals you've rescued", value: meals, icon: CheckCircleIcon, tone: "violet", hint: `${kg} of food` },
         ]
       : [
           { label: "Total donations", value: donations.length, icon: PackageIcon, tone: "brand" },
-          { label: "Available", value: available.length, icon: ClockIcon, tone: "amber" },
-          { label: "Claimed", value: donations.length - available.length, icon: CheckCircleIcon, tone: "violet" },
-          { label: "Meals listed (est.)", value: sumMeals(donations).toLocaleString(), icon: UtensilsIcon, tone: "sky" },
+          { label: "Open for requests", value: available.length, icon: ClockIcon, tone: "amber" },
+          { label: "Meals rescued", value: meals, icon: UtensilsIcon, tone: "sky" },
+          { label: "Food rescued", value: kg, icon: ScaleIcon, tone: "violet" },
         ];
 
   const firstName = user?.name?.split(" ")[0] || "there";
@@ -254,7 +322,7 @@ export default function Donations() {
         {...header}
         actions={
           <>
-            <button onClick={() => { setLoading(true); loadDonations(); }} className="btn btn-secondary" aria-label="Refresh donations">
+            <button onClick={() => { setLoading(true); refresh(); }} className="btn btn-secondary" aria-label="Refresh donations">
               <RefreshIcon className="h-4 w-4" />
               <span className="hidden sm:inline">Refresh</span>
             </button>
@@ -299,8 +367,9 @@ export default function Donations() {
               value={status}
               onChange={setStatus}
               options={[
-                { value: "available", label: "Available", count: counts.available },
-                { value: "claimed", label: "Claimed", count: counts.claimed },
+                { value: "open", label: "Available", count: counts.open },
+                { value: "progress", label: "In progress", count: counts.progress },
+                { value: "done", label: "Delivered", count: counts.done },
                 { value: "all", label: "All", count: counts.all },
               ]}
             />
@@ -324,11 +393,30 @@ export default function Donations() {
                 <option value="Moderate">Moderate</option>
                 <option value="Low">Low</option>
               </select>
-              <select value={sort} onChange={(e) => setSort(e.target.value)} className="input w-auto py-2" aria-label="Sort donations">
+              <select value={sort} onChange={(e) => handleSort(e.target.value)} disabled={locating} className="input w-auto py-2" aria-label="Sort donations">
                 <option value="newest">Newest first</option>
                 <option value="urgent">Most urgent</option>
                 <option value="expiry">Expiring soonest</option>
+                <option value="nearest">{locating ? "Finding you…" : "Nearest to me"}</option>
               </select>
+              <div className="inline-flex shrink-0 rounded-lg bg-slate-100 p-1" role="group" aria-label="Choose view">
+                {[
+                  { value: "grid", label: "List", Icon: GridIcon },
+                  { value: "map", label: "Map", Icon: MapIcon },
+                ].map(({ value, label, Icon }) => (
+                  <button
+                    key={value}
+                    onClick={() => setView(value)}
+                    aria-pressed={view === value}
+                    className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition ${
+                      view === value ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" />
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         </div>
@@ -341,7 +429,7 @@ export default function Donations() {
             type="error"
             title="Couldn't load donations"
             action={
-              <button onClick={() => { setLoading(true); loadDonations(); }} className="btn btn-secondary btn-sm">
+              <button onClick={() => { setLoading(true); refresh(); }} className="btn btn-secondary btn-sm">
                 Try again
               </button>
             }
@@ -393,14 +481,33 @@ export default function Donations() {
               }
             />
           )
+        ) : view === "map" ? (
+          <div>
+            <Suspense fallback={<div className="h-[32rem] animate-pulse rounded-2xl bg-slate-100" />}>
+              <DonationMap donations={visibleDonations} userLocation={userLocation} onOpen={openFromMap} />
+            </Suspense>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
+              <p>
+                Showing {visibleDonations.filter(hasLocation).length} of {visibleDonations.length} donations. Only donations
+                with a map pin appear here.
+              </p>
+              {!userLocation && (
+                <button onClick={locate} disabled={locating} className="btn btn-secondary btn-sm">
+                  {locating ? "Finding you…" : "Show my location"}
+                </button>
+              )}
+            </div>
+          </div>
         ) : (
           <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-            {visible.map((d) => (
+            {visible.map(({ d, km }) => (
               <DonationCard
                 key={d._id}
+                id={`donation-${d._id}`}
                 donation={d}
                 user={user}
-                requested={requested.has(d._id)}
+                myRequest={myRequests[d._id]}
+                distance={km}
                 requesting={requestingId === d._id}
                 onRequest={handleRequest}
                 requestsState={requests[d._id]}

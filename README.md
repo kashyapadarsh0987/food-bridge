@@ -17,6 +17,11 @@ FoodBridge is a full-stack MERN web application that connects surplus food donor
 - **AI-powered urgency classification** — donations are automatically tagged Urgent / Moderate / Low based on food type and time remaining before expiry, with a plain-language reason
 - **Request-based claiming system** — instead of first-come-first-served, receivers submit requests and donors choose who to approve, giving donors control over who receives their food
 - **Race-condition-safe claiming** — uses atomic MongoDB updates to prevent double-claiming
+- **Pickup tracking** — every donation moves from Available → Requested → Approved → Picked up → Delivered, with the NGO confirming pickup and delivery
+- **My requests page** — NGOs see every donation they've requested and what to do next
+- **Food photos and a map** — donors add a photo and a map pin; NGOs browse donations on an OpenStreetMap map and sort by distance
+- **Email alerts** — donors are emailed when someone requests their food; NGOs are emailed when their request is approved and when their account is verified
+- **Impact numbers** — meals rescued and kilograms of food saved on the landing page and every dashboard
 - **Admin dashboard** — admins can view and approve pending receiver accounts
 - **Responsive, styled UI** — built with Tailwind CSS
 
@@ -42,6 +47,16 @@ npm install
 # MONGO_URI=your_mongodb_connection_string
 # JWT_SECRET=your_secret_key
 # GEMINI_API_KEY=your_gemini_api_key
+#
+# Optional, for email alerts (emails are skipped if these are missing):
+# BREVO_API_KEY=your_brevo_api_key        # works on Render's free plan
+# EMAIL_FROM=FoodBridge <you@example.com> # must be a sender verified in Brevo
+# APP_URL=https://your-frontend.vercel.app
+# Or use any SMTP server instead of Brevo (not on Render's free plan, which blocks SMTP):
+# SMTP_HOST=smtp.gmail.com
+# SMTP_PORT=587
+# SMTP_USER=you@gmail.com
+# SMTP_PASS=your_app_password
 npx nodemon server.js
 ```
 
@@ -64,10 +79,8 @@ Rather than a simple "first click wins" system, FoodBridge lets receivers submit
 
 ## 📌 Future Improvements
 
-- Geolocation-based donation matching (map view, distance filtering)
-- Image upload for donations
 - Real-time notifications (Socket.io)
-- Impact analytics dashboard (total meals donated, top contributors)
+- Top contributors leaderboard
 
 ---
 

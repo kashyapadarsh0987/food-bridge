@@ -1,6 +1,7 @@
 const express = require("express");
 const User = require("../models/User");
 const { protect, authorize } = require("../middleware/auth");
+const { notifyReceiverVerified } = require("../services/email");
 
 const router = express.Router();
 router.get("/unverified", protect, authorize("admin"), async (req, res) => {
@@ -20,6 +21,8 @@ router.patch("/verify/:id", protect, authorize("admin"), async (req, res) => {
     ).select("-password");
 
     if (!user) return res.status(404).json({ message: "User not found" });
+
+    notifyReceiverVerified({ user });
 
     res.json({ message: "User verified successfully", user });
   } catch (err) {

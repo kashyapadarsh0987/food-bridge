@@ -178,3 +178,43 @@ export const TruckIcon = make(
     <circle cx="17" cy="17.5" r="1.8" />
   </>
 );
+export const MapIcon = make(
+  <>
+    <path d="m9 4-6 2.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5L9 4Z" />
+    <path d="M9 4v13.5M15 6.5V20" />
+  </>
+);
+export const GridIcon = make(
+  <>
+    <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" />
+    <rect x="13.5" y="3.5" width="7" height="7" rx="1.5" />
+    <rect x="3.5" y="13.5" width="7" height="7" rx="1.5" />
+    <rect x="13.5" y="13.5" width="7" height="7" rx="1.5" />
+  </>
+);
+export const CameraIcon = make(
+  <>
+    <path d="M4 8a2 2 0 0 1 2-2h1.5l1.5-2h6l1.5 2H18a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8Z" />
+    <circle cx="12" cy="13" r="3.5" />
+  </>
+);
+export const CrosshairIcon = make(
+  <>
+    <circle cx="12" cy="12" r="7" />
+    <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+    <circle cx="12" cy="12" r="1.5" />
+  </>
+);
+export const ScaleIcon = make(
+  <>
+    <path d="M6 7h12l2 13H4L6 7Z" />
+    <path d="M9 7a3 3 0 0 1 6 0" />
+  </>
+);
+export const NavigationIcon = make(<path d="M3 11 21 3l-8 18-2-8-8-2Z" />);
+export const TrashIcon = make(
+  <>
+    <path d="M4 7h16M10 11v6M14 11v6" />
+    <path d="M6 7l1 13h10l1-13M9 7V4h6v3" />
+  </>
+);

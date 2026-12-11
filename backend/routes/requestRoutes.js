@@ -3,8 +3,24 @@ const Request = require("../models/Request");
 const Donation = require("../models/Donation");
 const User = require("../models/User");
 const { protect, authorize } = require("../middleware/auth");
+const { notifyDonorOfRequest, notifyReceiverOfApproval } = require("../services/email");
 
 const router = express.Router();
+
+const OPEN_STATUSES = ["available", "requested"];
+
+// Receiver: list my own requests, newest first, with the donation and donor details.
+router.get("/mine", protect, authorize("receiver"), async (req, res) => {
+  try {
+    const requests = await Request.find({ receiver: req.user.id })
+      .populate({ path: "donation", populate: { path: "donor", select: "name email phone" } })
+      .sort({ createdAt: -1 });
+    // Skip requests whose donation was deleted.
+    res.json(requests.filter((r) => r.donation));
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
 
 router.post("/:donationId", protect, authorize("receiver"), async (req, res) => {
   try {
@@ -13,22 +29,31 @@ router.post("/:donationId", protect, authorize("receiver"), async (req, res) => 
       return res.status(403).json({ message: "Your account is not verified yet. Please wait for admin approval." });
     }
 
-    const donation = await Donation.findById(req.params.donationId);
+    const donation = await Donation.findById(req.params.donationId).populate("donor", "name email");
     if (!donation) return res.status(404).json({ message: "Donation not found" });
-    if (donation.status !== "available") {
+    if (!OPEN_STATUSES.includes(donation.status)) {
       return res.status(400).json({ message: "This donation is no longer available for requests" });
     }
     const existing = await Request.findOne({ donation: donation._id, receiver: req.user.id });
     if (existing) return res.status(400).json({ message: "You already requested this donation" });
 
     const request = await Request.create({ donation: donation._id, receiver: req.user.id });
+
+    // First request moves the donation from Available to Requested.
+    await Donation.updateOne(
+      { _id: donation._id, status: "available" },
+      { status: "requested", requestedAt: new Date() }
+    );
+
+    notifyDonorOfRequest({ donor: donation.donor, receiver, donation });
+
     res.status(201).json(request);
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
 });
 
-
+// Donor: list requests for one of my donations. Pending only by default, ?status=all for every request.
 router.get("/donation/:donationId", protect, authorize("donor"), async (req, res) => {
   try {
     const donation = await Donation.findById(req.params.donationId);
@@ -37,8 +62,10 @@ router.get("/donation/:donationId", protect, authorize("donor"), async (req, res
       return res.status(403).json({ message: "Not your donation" });
     }
 
-    const requests = await Request.find({ donation: donation._id, status: "pending" })
-      .populate("receiver", "name email phone");
+    const filter = { donation: donation._id };
+    if (req.query.status !== "all") filter.status = "pending";
+
+    const requests = await Request.find(filter).populate("receiver", "name email phone");
 
     res.json(requests);
   } catch (err) {
@@ -46,37 +73,97 @@ router.get("/donation/:donationId", protect, authorize("donor"), async (req, res
   }
 });
 
-
 router.patch("/:requestId/approve", protect, authorize("donor"), async (req, res) => {
   try {
     const request = await Request.findById(req.params.requestId).populate("donation");
     if (!request) return res.status(404).json({ message: "Request not found" });
 
     const donation = request.donation;
+    if (!donation) return res.status(404).json({ message: "Donation not found" });
     if (donation.donor.toString() !== req.user.id) {
       return res.status(403).json({ message: "Not your donation" });
     }
-    if (donation.status !== "available") {
+    if (request.status !== "pending") {
+      return res.status(400).json({ message: "This request is no longer pending" });
+    }
+
+    // Atomic: only one approval can win, even if two happen at the same moment.
+    const claimed = await Donation.findOneAndUpdate(
+      { _id: donation._id, status: { $in: OPEN_STATUSES } },
+      { status: "claimed", claimedBy: request.receiver, approvedAt: new Date() },
+      { returnDocument: "after" }
+    );
+    if (!claimed) {
       return res.status(400).json({ message: "Donation already claimed" });
     }
 
-    
     request.status = "approved";
     await request.save();
 
-    
     await Request.updateMany(
       { donation: donation._id, _id: { $ne: request._id } },
       { status: "rejected" }
     );
 
-    // Mark the donation as claimed by this receiver
-    await Donation.findByIdAndUpdate(donation._id, {
-      status: "claimed",
-      claimedBy: request.receiver,
-    });
+    const [receiver, donor] = await Promise.all([
+      User.findById(request.receiver).select("name email"),
+      User.findById(req.user.id).select("name phone"),
+    ]);
+    notifyReceiverOfApproval({ receiver, donor, donation: claimed });
 
     res.json({ message: "Request approved, donation claimed" });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
+// Shared checks for the receiver's tracking steps.
+const loadOwnApprovedRequest = async (req, res) => {
+  const request = await Request.findById(req.params.requestId);
+  if (!request) {
+    res.status(404).json({ message: "Request not found" });
+    return null;
+  }
+  if (request.receiver.toString() !== req.user.id) {
+    res.status(403).json({ message: "Not your request" });
+    return null;
+  }
+  if (request.status !== "approved") {
+    res.status(400).json({ message: "Only approved requests can be updated" });
+    return null;
+  }
+  return request;
+};
+
+// Receiver: confirm I have picked up the food.
+router.patch("/:requestId/pickup", protect, authorize("receiver"), async (req, res) => {
+  try {
+    const request = await loadOwnApprovedRequest(req, res);
+    if (!request) return;
+    const donation = await Donation.findOneAndUpdate(
+      { _id: request.donation, status: "claimed", claimedBy: req.user.id },
+      { status: "picked_up", pickedUpAt: new Date() },
+      { returnDocument: "after" }
+    );
+    if (!donation) return res.status(400).json({ message: "This donation can't be marked as picked up right now" });
+    res.json({ message: "Pickup confirmed", donation });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
+// Receiver: confirm the food was delivered to the people it was meant for.
+router.patch("/:requestId/deliver", protect, authorize("receiver"), async (req, res) => {
+  try {
+    const request = await loadOwnApprovedRequest(req, res);
+    if (!request) return;
+    const donation = await Donation.findOneAndUpdate(
+      { _id: request.donation, status: "picked_up", claimedBy: req.user.id },
+      { status: "delivered", deliveredAt: new Date() },
+      { returnDocument: "after" }
+    );
+    if (!donation) return res.status(400).json({ message: "Confirm the pickup before marking it delivered" });
+    res.json({ message: "Marked as delivered", donation });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }

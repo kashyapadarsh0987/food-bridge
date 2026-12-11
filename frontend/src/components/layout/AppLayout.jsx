@@ -3,11 +3,12 @@ import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import Logo from "../ui/Logo";
 import Avatar from "../ui/Avatar";
 import { RoleBadge } from "../ui/Badges";
-import { ChevronDownIcon, LogOutIcon, MenuIcon, PackageIcon, ShieldIcon, XIcon } from "../ui/Icons";
+import { ChevronDownIcon, InboxIcon, LogOutIcon, MenuIcon, PackageIcon, ShieldIcon, XIcon } from "../ui/Icons";
 import { clearSession, getUser } from "../../lib/session";
 
 const navItems = [
   { to: "/donations", label: "Donations", icon: PackageIcon, roles: ["donor", "receiver", "admin"] },
+  { to: "/my-requests", label: "My requests", icon: InboxIcon, roles: ["receiver"] },
   { to: "/admin", label: "Admin console", icon: ShieldIcon, roles: ["admin"] },
 ];
 
