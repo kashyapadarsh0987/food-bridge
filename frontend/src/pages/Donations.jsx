@@ -1,14 +1,14 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import api from "../api";
 import PageHeader from "../components/layout/PageHeader";
 import DonationCard from "../components/DonationCard";
 import DonationForm from "../components/DonationForm";
 import Modal from "../components/ui/Modal";
 import { useToast } from "../components/ui/toast-context";
-import { Alert, CardSkeleton, EmptyState, StatCard } from "../components/ui/Feedback";
+import { Alert, CardSkeleton, EmptyState } from "../components/ui/Feedback";
 import {
   AlertIcon,
-  CheckCircleIcon,
   ClockIcon,
   GridIcon,
   MapIcon,
@@ -16,10 +16,7 @@ import {
   PlusIcon,
   RefreshIcon,
   SearchIcon,
-  ScaleIcon,
   ShieldIcon,
-  TruckIcon,
-  UtensilsIcon,
 } from "../components/ui/Icons";
 import { getUser } from "../lib/session";
 import { timeUntil } from "../lib/format";
@@ -30,8 +27,6 @@ import useDonationLocations from "../lib/useDonationLocations";
 const DonationMap = lazy(() => import("../components/map/DonationMap"));
 
 const urgencyRank = { Urgent: 0, Moderate: 1, Low: 2 };
-
-const formatKg = (kg) => `${Number(kg || 0).toLocaleString(undefined, { maximumFractionDigits: 1 })} kg`;
 
 function FilterTabs({ value, onChange, options }) {
   return (
@@ -61,18 +56,32 @@ export default function Donations() {
   const [donations, setDonations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [showForm, setShowForm] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [showForm, setShowForm] = useState(searchParams.get("new") === "1");
 
   const [requests, setRequests] = useState({}); // donationId -> { open, loading, items }
   const [approvingId, setApprovingId] = useState(null);
   const [requestingId, setRequestingId] = useState(null);
   const [myRequests, setMyRequests] = useState({}); // donationId -> request (receivers)
-  const [impact, setImpact] = useState(null);
-  const [view, setView] = useState("grid"); // grid | map
+  // The view lives in the address (?view=map) so the sidebar's "Live map" link works.
+  const view = searchParams.get("view") === "map" ? "map" : "grid";
+  const setView = useCallback(
+    (v) =>
+      setSearchParams(
+        (p) => {
+          const next = new URLSearchParams(p);
+          if (v === "map") next.set("view", "map");
+          else next.delete("view");
+          return next;
+        },
+        { replace: true }
+      ),
+    [setSearchParams]
+  );
   const [userLocation, setUserLocation] = useState(null);
   const [locating, setLocating] = useState(false);
 
-  const [scope, setScope] = useState("all"); // all | mine (donor)
+  const [scope, setScope] = useState(searchParams.get("scope") === "mine" ? "mine" : "all"); // all | mine (donor)
   const [status, setStatus] = useState(user?.role === "receiver" ? "open" : "all");
   const [urgency, setUrgency] = useState("all");
   const [sort, setSort] = useState("newest");
@@ -100,24 +109,28 @@ export default function Donations() {
     }
   }, [user?.role]);
 
-  const loadImpact = useCallback(async () => {
-    try {
-      const { data } = await api.get("/stats/me");
-      setImpact(data);
-    } catch {
-      setImpact(null);
-    }
-  }, []);
-
   const refresh = useCallback(() => {
     loadDonations();
     loadMyRequests();
-    loadImpact();
-  }, [loadDonations, loadMyRequests, loadImpact]);
+  }, [loadDonations, loadMyRequests]);
 
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  // "Post a donation" from the overview opens the form here (?new=1), once.
+  useEffect(() => {
+    if (searchParams.get("new") !== "1") return;
+    setShowForm(true);
+    setSearchParams(
+      (p) => {
+        const next = new URLSearchParams(p);
+        next.delete("new");
+        return next;
+      },
+      { replace: true }
+    );
+  }, [searchParams, setSearchParams]);
 
   const locate = useCallback(async () => {
     setLocating(true);
@@ -133,6 +146,13 @@ export default function Donations() {
     }
   }, [notify]);
 
+  // Opening the map finds the user once, for distances and routes.
+  useEffect(() => {
+    if (view === "map" && !userLocation && !locating) locate();
+    // Only when the view switches to the map.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view]);
+
   const handleSort = async (value) => {
     setSort(value);
     if (value === "nearest" && !userLocation) {
@@ -146,7 +166,7 @@ export default function Donations() {
     setTimeout(() => {
       document.getElementById(`donation-${d._id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
     }, 50);
-  }, []);
+  }, [setView]);
 
   const handleCreate = async (form) => {
     const { data } = await api.post("/donations", form);
@@ -160,7 +180,6 @@ export default function Donations() {
       message: bits.length ? `AI estimates ${bits.join(", ")}.` : "Receivers can now request it.",
     });
     loadDonations();
-    loadImpact();
   };
 
   const handleRequest = async (donationId) => {
@@ -270,57 +289,32 @@ export default function Donations() {
 
   const visibleDonations = useMemo(() => visible.map((v) => v.d), [visible]);
 
-  const sumMeals = (list) => list.reduce((s, d) => s + (Number(d.estimatedMeals) || 0), 0);
   const available = donations.filter(isOpen);
   const availableFresh = available.filter((d) => !timeUntil(d.expiryTime).expired);
-  const meals = (impact?.mealsRescued ?? 0).toLocaleString();
-  const kg = formatKg(impact?.kgRescued);
+  const urgentCount = availableFresh.filter((d) => d.urgency === "Urgent").length;
 
-  const stats =
-    user?.role === "donor"
-      ? [
-          { label: "Your donations", value: mine.length, icon: PackageIcon, tone: "brand" },
-          { label: "Waiting for pickup", value: mine.filter((d) => isOpen(d) || d.status === "claimed").length, icon: ClockIcon, tone: "amber" },
-          { label: "Meals rescued", value: meals, icon: UtensilsIcon, tone: "sky", hint: "From food NGOs picked up" },
-          { label: "Food rescued", value: kg, icon: ScaleIcon, tone: "violet", hint: `${impact?.donationsRescued ?? 0} donations collected` },
-        ]
-      : user?.role === "receiver"
-      ? [
-          { label: "Available now", value: availableFresh.length, icon: PackageIcon, tone: "brand", hint: `About ${sumMeals(availableFresh).toLocaleString()} meals` },
-          { label: "Urgent pickups", value: availableFresh.filter((d) => d.urgency === "Urgent").length, icon: AlertIcon, tone: "red" },
-          { label: "Pickups to collect", value: impact?.activePickups ?? 0, icon: TruckIcon, tone: "amber", hint: "Approved for you" },
-          { label: "Meals you've rescued", value: meals, icon: CheckCircleIcon, tone: "violet", hint: `${kg} of food` },
-        ]
-      : [
-          { label: "Total donations", value: donations.length, icon: PackageIcon, tone: "brand" },
-          { label: "Open for requests", value: available.length, icon: ClockIcon, tone: "amber" },
-          { label: "Meals rescued", value: meals, icon: UtensilsIcon, tone: "sky" },
-          { label: "Food rescued", value: kg, icon: ScaleIcon, tone: "violet" },
-        ];
-
-  const firstName = user?.name?.split(" ")[0] || "there";
   const header = {
     donor: {
-      eyebrow: "Donor dashboard",
-      title: `Hi ${firstName}, thanks for sharing food`,
-      description: "Post surplus food, review pickup requests and track what you've shared.",
+      eyebrow: "Donations",
+      title: "Your food donations",
+      description: "Post surplus food, review pickup requests and track every pickup to delivery.",
     },
     receiver: {
-      eyebrow: "Receiver dashboard",
-      title: `Hi ${firstName}, find food to collect`,
-      description: "Browse available donations, sorted by what needs to move first, and request a pickup.",
+      eyebrow: "Find food",
+      title: "Food available to collect",
+      description: "Sorted so what needs to move first is easy to spot. Switch to the map to see what's closest.",
     },
     admin: {
-      eyebrow: "Platform overview",
+      eyebrow: "Donations",
       title: "All donations",
-      description: "A live view of every donation on FoodBridge.",
+      description: "Every donation on FoodBridge, with its pickup status.",
     },
   }[user?.role] || { title: "Donations" };
 
   const filtersActive = status !== "all" || urgency !== "all" || query;
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <PageHeader
         {...header}
         actions={
@@ -345,15 +339,23 @@ export default function Donations() {
         </Alert>
       )}
 
-      {/* Stats */}
-      <div className="mt-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {stats.map((s) => (
-          <StatCard key={s.label} {...s} loading={loading} />
+      {/* Summary strip */}
+      <div className="mt-6 flex flex-wrap gap-2 text-sm">
+        {[
+          { label: "open for requests", value: availableFresh.length, Icon: PackageIcon, cls: "bg-sky-50 text-sky-800 ring-sky-600/15" },
+          { label: "urgent", value: urgentCount, Icon: AlertIcon, cls: "bg-red-50 text-red-800 ring-red-600/15" },
+          { label: "in progress", value: donations.filter(isInProgress).length, Icon: ClockIcon, cls: "bg-violet-50 text-violet-800 ring-violet-600/15" },
+          { label: "delivered", value: donations.filter(isDone).length, Icon: ShieldIcon, cls: "bg-emerald-50 text-emerald-800 ring-emerald-600/15" },
+        ].map(({ label, value, Icon, cls }) => (
+          <span key={label} className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 ring-1 ring-inset ${cls}`}>
+            <Icon className="h-4 w-4 opacity-70" />
+            <span className="font-semibold tabular-nums">{loading ? "…" : value}</span> {label}
+          </span>
         ))}
       </div>
 
       {/* Toolbar */}
-      <div className="mt-10 flex flex-col gap-4">
+      <div className="card mt-6 flex flex-col gap-4 p-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-3">
             {user?.role === "donor" && (
@@ -409,10 +411,7 @@ export default function Donations() {
                 ].map(({ value, label, Icon }) => (
                   <button
                     key={value}
-                    onClick={() => {
-                      setView(value);
-                      if (value === "map" && !userLocation && !locating) locate();
-                    }}
+                    onClick={() => setView(value)}
                     aria-pressed={view === value}
                     className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition ${
                       view === value ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"

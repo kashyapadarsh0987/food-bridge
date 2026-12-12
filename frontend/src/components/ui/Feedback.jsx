@@ -44,7 +44,7 @@ export function EmptyState({ icon: Icon = InboxIcon, title, description, action 
   );
 }
 
-export function StatCard({ label, value, icon: Icon, tone = "brand", hint, loading }) {
+export function StatCard({ label, value, icon: Icon, tone = "brand", hint, delta, loading }) {
   const tones = {
     brand: "bg-brand-50 text-brand-600",
     sky: "bg-sky-50 text-sky-600",
@@ -54,7 +54,7 @@ export function StatCard({ label, value, icon: Icon, tone = "brand", hint, loadi
     slate: "bg-slate-100 text-slate-600",
   };
   return (
-    <div className="card p-5">
+    <div className="card relative overflow-hidden p-5">
       <div className="flex items-start justify-between gap-3">
         <p className="text-sm font-medium text-slate-500">{label}</p>
         {Icon && (
@@ -66,9 +66,16 @@ export function StatCard({ label, value, icon: Icon, tone = "brand", hint, loadi
       {loading ? (
         <div className="mt-2 h-8 w-16 animate-pulse rounded-md bg-slate-100" />
       ) : (
-        <p className="mt-1 text-3xl font-bold tracking-tight text-slate-900">{value}</p>
+        <p className="mt-1 text-3xl font-bold tracking-tight tabular-nums text-slate-900">{value}</p>
       )}
-      {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
+      {(hint || delta) && (
+        <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+          {delta && (
+            <span className="inline-flex items-center rounded-md bg-emerald-50 px-1.5 py-0.5 font-semibold text-emerald-700">{delta}</span>
+          )}
+          {hint && <span>{hint}</span>}
+        </p>
+      )}
     </div>
   );
 }

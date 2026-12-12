@@ -4,7 +4,7 @@ import api from "../api";
 import AuthLayout from "../components/layout/AuthLayout";
 import { Field, IconInput, PasswordInput } from "../components/ui/FormField";
 import { Alert, Spinner } from "../components/ui/Feedback";
-import { ArrowRightIcon, LockIcon, MailIcon } from "../components/ui/Icons";
+import { ArrowRightIcon, LockIcon, MailIcon, ShieldIcon } from "../components/ui/Icons";
 import { getUser, setSession } from "../lib/session";
 
 export default function Login() {
@@ -17,7 +17,7 @@ export default function Login() {
   const registeredRole = location.state?.role;
 
   if (getUser() && localStorage.getItem("token")) {
-    return <Navigate to="/donations" replace />;
+    return <Navigate to="/dashboard" replace />;
   }
 
   const handleChange = (e) => {
@@ -32,7 +32,7 @@ export default function Login() {
       const { data } = await api.post("/auth/login", form);
       setSession(data.token, data.user);
       const from = location.state?.from;
-      navigate(from && from !== "/login" ? from : "/donations", { replace: true });
+      navigate(from && from !== "/login" ? from : "/dashboard", { replace: true });
     } catch (err) {
       setError(err.response?.data?.message || "Login failed. Please check your connection and try again.");
     } finally {
@@ -104,6 +104,13 @@ export default function Login() {
           )}
         </button>
       </form>
+
+      <div className="mt-6 flex items-start gap-3 rounded-xl bg-slate-50 p-4 text-xs text-slate-500 ring-1 ring-inset ring-slate-200">
+        <ShieldIcon className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+        <p>
+          Donors, NGOs and admins all log in here. Admin accounts also get the admin console in their menu.
+        </p>
+      </div>
     </AuthLayout>
   );
 }

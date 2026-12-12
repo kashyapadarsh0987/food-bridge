@@ -218,3 +218,30 @@ export const TrashIcon = make(
     <path d="M6 7l1 13h10l1-13M9 7V4h6v3" />
   </>
 );
+export const LayoutIcon = make(
+  <>
+    <rect x="3" y="3" width="7.5" height="9" rx="1.5" />
+    <rect x="13.5" y="3" width="7.5" height="5" rx="1.5" />
+    <rect x="13.5" y="11" width="7.5" height="10" rx="1.5" />
+    <rect x="3" y="15" width="7.5" height="6" rx="1.5" />
+  </>
+);
+export const TrendUpIcon = make(
+  <>
+    <path d="m3 17 6-6 4 4 8-8" />
+    <path d="M15 7h6v6" />
+  </>
+);
+export const ChevronRightIcon = make(<path d="m9 6 6 6-6 6" />);
+export const GlobeIcon = make(
+  <>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3Z" />
+  </>
+);
+export const ListIcon = make(
+  <>
+    <path d="M8 6h13M8 12h13M8 18h13" />
+    <path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01" />
+  </>
+);

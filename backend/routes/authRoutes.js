@@ -2,11 +2,21 @@ const express = require("express");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
+const { isAdminEmail } = require("../utils/admins");
+
+const PUBLIC_ROLES = ["donor", "receiver"];
 
 const router = express.Router();
 router.post("/register", async (req, res) => {
   try {
     const { name, email, password, role, phone } = req.body;
+    if (!name || !email || !password) {
+      return res.status(400).json({ message: "Name, email and password are required" });
+    }
+    // Admins can't be created from the sign-up form; see ADMIN_EMAILS.
+    if (!PUBLIC_ROLES.includes(role)) {
+      return res.status(400).json({ message: "Choose donor or receiver" });
+    }
 
     const existing = await User.findOne({ email });
     if (existing) return res.status(400).json({ message: "Email already registered" });
@@ -31,6 +41,13 @@ router.post("/login", async (req, res) => {
 
     const match = await bcrypt.compare(password, user.password);
     if (!match) return res.status(400).json({ message: "Invalid credentials" });
+
+    // Promote accounts listed in ADMIN_EMAILS.
+    if (isAdminEmail(user.email) && (user.role !== "admin" || !user.isVerified)) {
+      user.role = "admin";
+      user.isVerified = true;
+      await user.save();
+    }
 
     const token = jwt.sign({ id: user._id, role: user.role }, process.env.JWT_SECRET, {
       expiresIn: "7d",

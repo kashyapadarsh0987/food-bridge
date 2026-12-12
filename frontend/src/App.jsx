@@ -8,6 +8,7 @@ import Register from "./pages/Register";
 import Donations from "./pages/Donations";
 import Admin from "./pages/Admin";
 import MyRequests from "./pages/MyRequests";
+import Dashboard from "./pages/Dashboard";
 
 function App() {
   return (
@@ -24,6 +25,7 @@ function App() {
               </ProtectedRoute>
             }
           >
+            <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/donations" element={<Donations />} />
             <Route
               path="/my-requests"

@@ -2,14 +2,17 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import api from "../api";
 import Logo from "../components/ui/Logo";
-import { UrgencyBadge, StatusBadge } from "../components/ui/Badges";
 import {
   ArrowRightIcon,
   BuildingIcon,
+  CheckCircleIcon,
+  CheckIcon,
+  ChevronDownIcon,
   ClockIcon,
   HandHeartIcon,
+  InboxIcon,
   MapIcon,
-  MapPinIcon,
+  PackageIcon,
   ShieldIcon,
   SparklesIcon,
   TruckIcon,
@@ -68,6 +71,54 @@ const features = [
   },
 ];
 
+const audiences = [
+  {
+    icon: HandHeartIcon,
+    title: "For donors",
+    text: "Restaurants, caterers, hostels, events and households.",
+    points: ["Post surplus food in under a minute", "Choose which NGO collects it", "See the meals and kilos you've rescued"],
+  },
+  {
+    icon: BuildingIcon,
+    title: "For NGOs and volunteers",
+    text: "Verified organisations that collect and serve food.",
+    points: ["Find the most urgent food near you", "Road routes and directions to every pickup", "Track each pickup until it's delivered"],
+  },
+  {
+    icon: ShieldIcon,
+    title: "For admins",
+    text: "The team that keeps the network trustworthy.",
+    points: ["Verify every NGO before it can request food", "See all users and donations in one place", "Follow platform-wide impact"],
+  },
+];
+
+const pipeline = [
+  { icon: PackageIcon, label: "Available", text: "Donor posts the food" },
+  { icon: InboxIcon, label: "Requested", text: "NGOs ask to collect it" },
+  { icon: CheckCircleIcon, label: "Approved", text: "Donor picks one NGO" },
+  { icon: TruckIcon, label: "Picked up", text: "NGO confirms collection" },
+  { icon: UtensilsIcon, label: "Delivered", text: "Food reaches people" },
+];
+
+const faqs = [
+  {
+    q: "Is FoodBridge free to use?",
+    a: "Yes. Donors and NGOs can sign up and use every feature without paying anything.",
+  },
+  {
+    q: "Who can request food?",
+    a: "Only NGOs and volunteers that an admin has verified. Anyone can sign up as a receiver, but requests go through only after verification.",
+  },
+  {
+    q: "How does the AI help?",
+    a: "Each donation gets an estimated meal count, an urgency level and a food safety tip, so receivers can decide quickly. These are estimates, so always check the food before serving.",
+  },
+  {
+    q: "How do NGOs find the pickup?",
+    a: "Every donation has an address and, where the donor adds one, a map pin. NGOs can see road routes on the map and open turn-by-turn directions.",
+  },
+];
+
 const nf = (n, digits = 0) => Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: digits });
 
 function useImpact() {
@@ -85,37 +136,15 @@ function useImpact() {
   return impact;
 }
 
-function PreviewCard() {
+function Faq({ q, a }) {
+  const [open, setOpen] = useState(false);
   return (
-    <div className="card relative w-full max-w-md rotate-1 p-5 shadow-lift">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-lg font-semibold text-slate-900">Veg Biryani</p>
-          <p className="text-sm text-slate-500">25 plates</p>
-        </div>
-        <UrgencyBadge urgency="Urgent" />
-      </div>
-      <div className="mt-4 space-y-2 text-sm text-slate-600">
-        <p className="flex items-center gap-2">
-          <MapPinIcon className="h-4 w-4 text-slate-400" /> Koregaon Park, Pune
-        </p>
-        <p className="flex items-center gap-2">
-          <ClockIcon className="h-4 w-4 text-slate-400" /> 3h 40m left
-        </p>
-      </div>
-      <div className="mt-4 rounded-xl bg-gradient-to-br from-brand-50 to-emerald-50/40 p-4 ring-1 ring-brand-100">
-        <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-brand-700">
-          <SparklesIcon className="h-4 w-4" /> AI insights
-        </p>
-        <p className="mt-2 text-2xl font-bold text-slate-900">
-          ~25 <span className="text-sm font-medium text-slate-500">meals</span>
-        </p>
-        <p className="mt-1 text-sm text-slate-600">Keep covered and serve within 4 hours of cooking.</p>
-      </div>
-      <div className="mt-4 flex items-center justify-between">
-        <StatusBadge status="available" />
-        <span className="btn btn-primary btn-sm pointer-events-none">Request pickup</span>
-      </div>
+    <div className="border-b border-slate-200 py-5">
+      <button onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-between gap-4 text-left" aria-expanded={open}>
+        <span className="font-semibold text-slate-900">{q}</span>
+        <ChevronDownIcon className={`h-5 w-5 shrink-0 text-slate-400 transition ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && <p className="mt-3 text-sm leading-relaxed text-slate-600">{a}</p>}
     </div>
   );
 }
@@ -125,16 +154,18 @@ export default function Landing() {
   const loggedIn = !!(user && localStorage.getItem("token"));
   const impact = useImpact();
   const hasImpact = impact && (impact.mealsRescued > 0 || impact.kgRescued > 0);
-  const heroStats = hasImpact
+  const metrics = hasImpact
     ? [
         [nf(impact.mealsRescued), "Meals rescued"],
         [`${nf(impact.kgRescued, 1)} kg`, "Food saved from waste"],
+        [nf(impact.donationsRescued), "Donations collected"],
         [nf(impact.verifiedNgos), "Verified NGOs"],
       ]
     : [
-        ["3 roles", "Donor, receiver, admin"],
-        ["AI", "Meals, urgency, safety"],
-        ["1 tap", "To request a pickup"],
+        ["Free", "For donors and NGOs"],
+        ["Verified", "Every NGO is checked"],
+        ["AI", "Meals, urgency and safety"],
+        ["Live map", "Routes to every pickup"],
       ];
 
   return (
@@ -145,12 +176,13 @@ export default function Landing() {
           <Logo />
           <nav className="hidden items-center gap-8 text-sm font-medium text-slate-600 md:flex">
             <a href="#how" className="hover:text-slate-900">How it works</a>
+            <a href="#who" className="hover:text-slate-900">Who it's for</a>
             <a href="#features" className="hover:text-slate-900">Features</a>
-            <a href="#join" className="hover:text-slate-900">Who it's for</a>
+            <a href="#faq" className="hover:text-slate-900">FAQ</a>
           </nav>
           <div className="flex items-center gap-2">
             {loggedIn ? (
-              <Link to="/donations" className="btn btn-primary">
+              <Link to="/dashboard" className="btn btn-primary">
                 Open dashboard <ArrowRightIcon className="h-4 w-4" />
               </Link>
             ) : (
@@ -166,80 +198,110 @@ export default function Landing() {
       {/* Hero */}
       <section className="relative overflow-hidden">
         <div className="pointer-events-none absolute inset-0 -z-10">
-          <div className="absolute left-1/2 top-0 h-[36rem] w-[60rem] -translate-x-1/2 rounded-full bg-gradient-to-b from-brand-100/70 to-transparent blur-3xl" />
+          <div className="absolute inset-0 bg-[linear-gradient(to_right,#e2e8f0_1px,transparent_1px),linear-gradient(to_bottom,#e2e8f0_1px,transparent_1px)] bg-[size:48px_48px] [mask-image:radial-gradient(ellipse_70%_60%_at_50%_0%,#000_40%,transparent_100%)] opacity-60" />
+          <div className="absolute left-1/2 top-[-10rem] h-[32rem] w-[56rem] -translate-x-1/2 rounded-full bg-gradient-to-b from-brand-200/50 to-transparent blur-3xl" />
         </div>
-        <div className="mx-auto grid max-w-7xl items-center gap-14 px-4 pb-20 pt-16 sm:px-6 lg:grid-cols-2 lg:px-8 lg:pb-28 lg:pt-24">
-          <div>
-            <span className="badge bg-brand-50 text-brand-700 ring-brand-600/20">
-              <SparklesIcon className="h-3.5 w-3.5" /> AI-assisted food rescue
-            </span>
-            <h1 className="mt-5 text-4xl font-extrabold leading-[1.1] tracking-tight text-slate-900 sm:text-5xl lg:text-6xl">
-              Share surplus food. <span className="text-brand-600">Feed more people.</span>
-            </h1>
-            <p className="mt-5 max-w-xl text-lg leading-relaxed text-slate-600">
-              FoodBridge connects donors with verified NGOs and volunteers, so good food reaches people who need it
-              before it goes to waste.
-            </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link to={loggedIn ? "/donations" : "/register"} className="btn btn-primary btn-lg">
-                {loggedIn ? "Go to your dashboard" : "Start donating"} <ArrowRightIcon className="h-4 w-4" />
+        <div className="mx-auto max-w-4xl px-4 pb-16 pt-20 text-center sm:px-6 lg:pb-20 lg:pt-28">
+          <span className="badge bg-white text-brand-700 shadow-sm ring-brand-600/20">
+            <SparklesIcon className="h-3.5 w-3.5" /> AI-assisted food rescue platform
+          </span>
+          <h1 className="mt-6 text-4xl font-extrabold leading-[1.08] tracking-tight text-slate-900 sm:text-6xl lg:text-7xl">
+            Surplus food, <span className="bg-gradient-to-r from-brand-600 to-emerald-500 bg-clip-text text-transparent">rescued in hours</span>
+          </h1>
+          <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-slate-600">
+            FoodBridge connects restaurants, caterers and households with verified NGOs and volunteers, and tracks every
+            pickup from post to plate so good food never goes to waste.
+          </p>
+          <div className="mt-9 flex flex-wrap justify-center gap-3">
+            <Link to={loggedIn ? "/dashboard" : "/register"} className="btn btn-primary btn-lg">
+              {loggedIn ? "Go to your dashboard" : "Start donating"} <ArrowRightIcon className="h-4 w-4" />
+            </Link>
+            {!loggedIn && (
+              <Link to="/register" className="btn btn-secondary btn-lg">
+                <BuildingIcon className="h-4 w-4" /> Join as an NGO
               </Link>
-              {!loggedIn && (
-                <Link to="/register" className="btn btn-secondary btn-lg">
-                  Join as an NGO
-                </Link>
-              )}
-            </div>
-            <div className="mt-10 grid max-w-md grid-cols-3 gap-6 border-t border-slate-200 pt-6">
-              {heroStats.map(([v, l]) => (
-                <div key={l}>
-                  <p className="text-xl font-bold text-slate-900">{v}</p>
-                  <p className="mt-0.5 text-xs text-slate-500">{l}</p>
-                </div>
-              ))}
-            </div>
+            )}
           </div>
-          <div className="flex justify-center lg:justify-end">
-            <PreviewCard />
+          <ul className="mt-6 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm text-slate-500">
+            {["Free to use", "Verified NGOs only", "Works on any phone"].map((t) => (
+              <li key={t} className="inline-flex items-center gap-1.5">
+                <CheckIcon className="h-4 w-4 text-brand-600" /> {t}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {/* Metrics */}
+        <div className="mx-auto max-w-5xl px-4 pb-20 sm:px-6 lg:px-8">
+          <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-slate-200 bg-slate-200 shadow-soft lg:grid-cols-4">
+            {metrics.map(([v, l]) => (
+              <div key={l} className="flex flex-col-reverse bg-white p-6 text-center">
+                <dt className="mt-1 text-sm text-slate-500">{l}</dt>
+                <dd className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">{v}</dd>
+              </div>
+            ))}
+          </dl>
+          {hasImpact && <p className="mt-3 text-center text-xs text-slate-400">Live totals from FoodBridge</p>}
+        </div>
+      </section>
+
+      {/* Pipeline */}
+      <section id="how" className="scroll-mt-16 border-y border-slate-200/70 bg-slate-50 py-20">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-2xl text-center">
+            <p className="text-sm font-semibold uppercase tracking-wider text-brand-600">How it works</p>
+            <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">Every pickup, tracked from post to plate</h2>
+            <p className="mt-4 text-slate-600">Donors, NGOs and admins see the same live status, so nothing falls through the cracks.</p>
+          </div>
+          <ol className="relative mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-5 lg:gap-4">
+            <div className="absolute left-[10%] right-[10%] top-7 hidden h-0.5 bg-gradient-to-r from-brand-200 via-brand-400 to-brand-200 lg:block" aria-hidden="true" />
+            {pipeline.map(({ icon: Icon, label, text }, i) => (
+              <li key={label} className="relative flex flex-col items-center text-center">
+                <span className="relative grid h-14 w-14 place-items-center rounded-2xl bg-white text-brand-600 shadow-soft ring-1 ring-slate-200">
+                  <Icon className="h-6 w-6" />
+                  <span className="absolute -right-2 -top-2 grid h-6 w-6 place-items-center rounded-full bg-brand-600 text-xs font-bold text-white">{i + 1}</span>
+                </span>
+                <p className="mt-4 font-semibold text-slate-900">{label}</p>
+                <p className="mt-1 text-sm text-slate-500">{text}</p>
+              </li>
+            ))}
+          </ol>
+          <div className="mt-16 grid gap-6 md:grid-cols-3">
+            {steps.map(({ icon: Icon, title, text }) => (
+              <div key={title} className="card p-6">
+                <span className="grid h-11 w-11 place-items-center rounded-xl bg-brand-600 text-white shadow-sm">
+                  <Icon className="h-5 w-5" />
+                </span>
+                <h3 className="mt-5 text-lg font-semibold text-slate-900">{title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-slate-600">{text}</p>
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* Impact */}
-      {hasImpact && (
-        <section className="border-t border-slate-200/70 bg-brand-950 py-12" aria-label="Impact so far">
-          <div className="mx-auto grid max-w-7xl grid-cols-2 gap-8 px-4 text-center sm:px-6 lg:grid-cols-4 lg:px-8">
-            {[
-              [nf(impact.mealsRescued), "meals rescued"],
-              [`${nf(impact.kgRescued, 1)} kg`, "of food saved from waste"],
-              [nf(impact.donationsRescued), "donations collected"],
-              [nf(impact.verifiedNgos), "verified NGOs"],
-            ].map(([v, l]) => (
-              <div key={l}>
-                <p className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">{v}</p>
-                <p className="mt-1 text-sm text-brand-100/70">{l}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* How it works */}
-      <section id="how" className="scroll-mt-16 border-y border-slate-200/70 bg-slate-50 py-20">
+      {/* Audiences */}
+      <section id="who" className="scroll-mt-16 py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-2xl text-center">
-            <p className="text-sm font-semibold text-brand-600">How it works</p>
-            <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">From surplus to served in three steps</h2>
+            <p className="text-sm font-semibold uppercase tracking-wider text-brand-600">Who it's for</p>
+            <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">One platform, three roles</h2>
           </div>
-          <div className="mt-12 grid gap-6 md:grid-cols-3">
-            {steps.map(({ icon: Icon, title, text }, i) => (
-              <div key={title} className="card relative p-6">
-                <span className="absolute right-5 top-5 text-5xl font-extrabold text-slate-100">{i + 1}</span>
-                <span className="relative grid h-11 w-11 place-items-center rounded-xl bg-brand-600 text-white shadow-sm">
+          <div className="mt-12 grid gap-6 lg:grid-cols-3">
+            {audiences.map(({ icon: Icon, title, text, points }) => (
+              <div key={title} className="flex flex-col rounded-2xl border border-slate-200 p-7 transition hover:border-brand-200 hover:shadow-soft">
+                <span className="grid h-11 w-11 place-items-center rounded-xl bg-brand-50 text-brand-600 ring-1 ring-brand-100">
                   <Icon className="h-5 w-5" />
                 </span>
-                <h3 className="relative mt-5 text-lg font-semibold text-slate-900">{title}</h3>
-                <p className="relative mt-2 text-sm leading-relaxed text-slate-600">{text}</p>
+                <h3 className="mt-5 text-lg font-semibold text-slate-900">{title}</h3>
+                <p className="mt-1 text-sm text-slate-500">{text}</p>
+                <ul className="mt-5 space-y-3 text-sm text-slate-700">
+                  {points.map((p) => (
+                    <li key={p} className="flex gap-2.5">
+                      <CheckCircleIcon className="h-5 w-5 shrink-0 text-brand-500" /> {p}
+                    </li>
+                  ))}
+                </ul>
               </div>
             ))}
           </div>
@@ -247,20 +309,23 @@ export default function Landing() {
       </section>
 
       {/* Features */}
-      <section id="features" className="scroll-mt-16 py-20">
+      <section id="features" className="scroll-mt-16 border-t border-slate-200/70 bg-slate-50 py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid gap-12 lg:grid-cols-[1fr_1.4fr] lg:gap-16">
-            <div>
-              <p className="text-sm font-semibold text-brand-600">Built for speed and trust</p>
+            <div className="lg:sticky lg:top-28 lg:self-start">
+              <p className="text-sm font-semibold uppercase tracking-wider text-brand-600">Features</p>
               <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">Every donation comes with the details that matter</h2>
               <p className="mt-4 text-slate-600">
-                Google Gemini reads each post and adds the context receivers need to decide quickly, while admins keep
-                the network trustworthy.
+                Google Gemini reads each post and adds the context receivers need to decide quickly, while admins keep the
+                network trustworthy.
               </p>
+              <Link to={loggedIn ? "/dashboard" : "/register"} className="btn btn-dark mt-8">
+                {loggedIn ? "Open dashboard" : "Create a free account"} <ArrowRightIcon className="h-4 w-4" />
+              </Link>
             </div>
             <div className="grid gap-5 sm:grid-cols-2">
               {features.map(({ icon: Icon, title, text }) => (
-                <div key={title} className="rounded-2xl border border-slate-200 p-6 transition hover:border-brand-200 hover:shadow-soft">
+                <div key={title} className="card p-6">
                   <span className="grid h-10 w-10 place-items-center rounded-lg bg-brand-50 text-brand-600">
                     <Icon className="h-5 w-5" />
                   </span>
@@ -273,15 +338,31 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* Roles / CTA */}
-      <section id="join" className="scroll-mt-16 pb-20">
+      {/* FAQ */}
+      <section id="faq" className="scroll-mt-16 py-20">
+        <div className="mx-auto grid max-w-7xl gap-10 px-4 sm:px-6 lg:grid-cols-[1fr_1.6fr] lg:px-8">
+          <div>
+            <p className="text-sm font-semibold uppercase tracking-wider text-brand-600">FAQ</p>
+            <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">Questions, answered</h2>
+          </div>
+          <div className="border-t border-slate-200">
+            {faqs.map((f) => (
+              <Faq key={f.q} {...f} />
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* CTA */}
+      <section className="pb-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="relative overflow-hidden rounded-3xl bg-brand-950 px-6 py-14 sm:px-12">
+          <div className="relative overflow-hidden rounded-3xl bg-slate-950 px-6 py-14 sm:px-12">
             <div className="pointer-events-none absolute -right-20 -top-20 h-80 w-80 rounded-full bg-brand-500/30 blur-3xl" />
+            <div className="pointer-events-none absolute -bottom-24 left-10 h-64 w-64 rounded-full bg-emerald-400/10 blur-3xl" />
             <div className="relative grid gap-10 lg:grid-cols-2 lg:items-center">
               <div>
                 <h2 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">Ready to make a difference?</h2>
-                <p className="mt-3 max-w-md text-brand-100/80">
+                <p className="mt-3 max-w-md text-slate-300">
                   Whether you have food to give or people to feed, it takes a minute to get started.
                 </p>
               </div>
@@ -292,13 +373,13 @@ export default function Landing() {
                 ].map(({ icon: Icon, title, text }) => (
                   <Link
                     key={title}
-                    to={loggedIn ? "/donations" : "/register"}
+                    to={loggedIn ? "/dashboard" : "/register"}
                     className="group rounded-2xl bg-white/5 p-5 ring-1 ring-white/10 transition hover:bg-white/10"
                   >
                     <Icon className="h-6 w-6 text-brand-300" />
                     <p className="mt-3 font-semibold text-white">{title}</p>
-                    <p className="mt-1 text-sm text-brand-100/70">{text}</p>
-                    <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-brand-300 group-hover:gap-2 transition-all">
+                    <p className="mt-1 text-sm text-slate-400">{text}</p>
+                    <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-brand-300 transition-all group-hover:gap-2">
                       {loggedIn ? "Open dashboard" : "Sign up"} <ArrowRightIcon className="h-4 w-4" />
                     </span>
                   </Link>
@@ -309,10 +390,34 @@ export default function Landing() {
         </div>
       </section>
 
-      <footer className="border-t border-slate-200">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-8 sm:flex-row sm:px-6 lg:px-8">
-          <Logo />
-          <p className="text-sm text-slate-500">© {new Date().getFullYear()} FoodBridge. Rescue surplus food, feed communities.</p>
+      <footer className="border-t border-slate-200 bg-slate-50">
+        <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.5fr_1fr_1fr] lg:px-8">
+          <div>
+            <Logo />
+            <p className="mt-4 max-w-xs text-sm text-slate-500">
+              Rescue surplus food and feed communities. Built for donors, NGOs and volunteers.
+            </p>
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-slate-900">Product</p>
+            <ul className="mt-3 space-y-2 text-sm text-slate-500">
+              <li><a href="#how" className="hover:text-slate-900">How it works</a></li>
+              <li><a href="#features" className="hover:text-slate-900">Features</a></li>
+              <li><a href="#faq" className="hover:text-slate-900">FAQ</a></li>
+            </ul>
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-slate-900">Account</p>
+            <ul className="mt-3 space-y-2 text-sm text-slate-500">
+              <li><Link to="/register" className="hover:text-slate-900">Create an account</Link></li>
+              <li><Link to="/login" className="hover:text-slate-900">Log in</Link></li>
+            </ul>
+          </div>
+        </div>
+        <div className="border-t border-slate-200">
+          <p className="mx-auto max-w-7xl px-4 py-5 text-xs text-slate-500 sm:px-6 lg:px-8">
+            © {new Date().getFullYear()} FoodBridge. AI insights are estimates. Always check food before serving.
+          </p>
         </div>
       </footer>
     </div>

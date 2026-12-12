@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import L, { addTiles, INDIA_CENTER, urgencyColor } from "./leafletSetup";
+import L, { addPanControl, addTiles, INDIA_CENTER, urgencyColor } from "./leafletSetup";
 import {
   distanceKm,
   formatDistance,
@@ -90,6 +90,12 @@ const groupPopup = (list, opts) => {
   return wrap;
 };
 
+const fitAll = (map, points) => {
+  if (points.length === 1) map.setView(points[0], 13);
+  else if (points.length > 1) map.fitBounds(points, { padding: [40, 40], maxZoom: 14 });
+  else map.setView(INDIA_CENTER, 5);
+};
+
 const countIcon = (n, color) =>
   L.divIcon({
     className: "",
@@ -109,7 +115,9 @@ export default function DonationMap({ donations, userLocation, onOpen, onLocate,
   const [routing, setRouting] = useState(false);
   const [showAllRoutes, setShowAllRoutes] = useState(false);
   const [focusId, setFocusId] = useState(null);
+  const [expanded, setExpanded] = useState(false);
   const fittedRef = useRef("");
+  const pointsRef = useRef([]);
   // Popups are built when opened, so they read the latest routes from here
   // instead of redrawing every marker each time a route arrives.
   const routesRef = useRef(routes);
@@ -126,8 +134,16 @@ export default function DonationMap({ donations, userLocation, onOpen, onLocate,
   }, [located, userLocation]);
 
   useEffect(() => {
-    const map = L.map(containerRef.current, { scrollWheelZoom: true, maxZoom: 19 }).setView(INDIA_CENTER, 5);
+    const map = L.map(containerRef.current, {
+      scrollWheelZoom: true,
+      dragging: true,
+      keyboard: true,
+      inertia: true,
+      maxZoom: 19,
+    }).setView(INDIA_CENTER, 5);
     addTiles(map);
+    // Arrow pad to move around; the middle button shows every donation again.
+    addPanControl(map, () => fitAll(map, pointsRef.current));
     routeLayerRef.current = L.layerGroup().addTo(map);
     markerLayerRef.current = L.layerGroup().addTo(map);
     map.on("zoomend", () => setZoom(map.getZoom()));
@@ -256,12 +272,26 @@ export default function DonationMap({ donations, userLocation, onOpen, onLocate,
     if (!map) return;
     const points = located.map((d) => [d.location.lat, d.location.lng]);
     if (userLocation) points.push([userLocation.lat, userLocation.lng]);
+    pointsRef.current = points;
     const key = points.map((p) => p.join(",")).join("|");
     if (key === fittedRef.current) return;
     fittedRef.current = key;
-    if (points.length === 1) map.setView(points[0], 13);
-    else if (points.length > 1) map.fitBounds(points, { padding: [40, 40], maxZoom: 14 });
+    fitAll(map, points);
   }, [located, userLocation]);
+
+  // Full-screen mode: Leaflet needs to re-measure after the box changes size.
+  useEffect(() => {
+    const t = setTimeout(() => mapRef.current?.invalidateSize(), 60);
+    if (!expanded) return () => clearTimeout(t);
+    const onKey = (e) => e.key === "Escape" && setExpanded(false);
+    document.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => {
+      clearTimeout(t);
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+    };
+  }, [expanded]);
 
   // Draw routes.
   useEffect(() => {
@@ -291,7 +321,7 @@ export default function DonationMap({ donations, userLocation, onOpen, onLocate,
   const failed = routeList.some(({ r }) => r.error);
 
   return (
-    <div>
+    <div className={expanded ? "fixed inset-0 z-[60] flex flex-col bg-white p-3 sm:p-4" : ""}>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         {userLocation ? (
           <button
@@ -309,12 +339,25 @@ export default function DonationMap({ donations, userLocation, onOpen, onLocate,
           </button>
         )}
         {routing && <span className="text-xs text-slate-500">Finding road routes…</span>}
-        <span className="text-xs text-slate-500">Scroll or pinch to zoom in. Street names appear as you zoom.</span>
+        <span className="hidden text-xs text-slate-500 lg:inline">
+          Drag the map or use the arrows to move around. Scroll or pinch to zoom.
+        </span>
+        <button onClick={() => setExpanded((v) => !v)} className="btn btn-secondary btn-sm ml-auto">
+          {expanded ? "Exit full screen" : "Full screen"}
+        </button>
       </div>
 
-      <div ref={containerRef} className={`isolate z-0 w-full overflow-hidden rounded-2xl border border-slate-200 ${className}`} />
+      {/* Leaflet adds its own classes to the inner box, so only the outer box changes size. */}
+      <div className={`w-full ${expanded ? "min-h-0 flex-1" : className}`}>
+        <div
+          ref={containerRef}
+          tabIndex={0}
+          aria-label="Map of donations. Drag, or use the arrow keys, to move around."
+          className="isolate z-0 h-full w-full overflow-hidden rounded-2xl border border-slate-200"
+        />
+      </div>
 
-      {routeList.length > 0 && (
+      {routeList.length > 0 && !expanded && (
         <div className="card mt-4 overflow-hidden">
           <p className="border-b border-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-900">Nearest by road</p>
           <ul className="divide-y divide-slate-100">

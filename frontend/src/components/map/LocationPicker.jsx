@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import L, { addTiles, INDIA_CENTER } from "./leafletSetup";
+import L, { addPanControl, addTiles, INDIA_CENTER } from "./leafletSetup";
 
 // Click the map (or drag the pin) to set the pickup point.
 export default function LocationPicker({ value, onChange }) {
@@ -14,6 +14,11 @@ export default function LocationPicker({ value, onChange }) {
   useEffect(() => {
     const map = L.map(containerRef.current).setView(INDIA_CENTER, 4);
     addTiles(map);
+    addPanControl(map, () => {
+      const p = markerRef.current?.getLatLng();
+      if (p) map.setView(p, Math.max(map.getZoom(), 15));
+      else map.setView(INDIA_CENTER, 4);
+    });
     map.on("click", (e) => onChangeRef.current({ lat: e.latlng.lat, lng: e.latlng.lng }));
     mapRef.current = map;
     // The picker opens inside a modal; recalc size once it's visible.
