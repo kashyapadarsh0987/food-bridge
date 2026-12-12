@@ -490,19 +490,18 @@ export default function Donations() {
         ) : view === "map" ? (
           <div>
             <Suspense fallback={<div className="h-[32rem] animate-pulse rounded-2xl bg-slate-100" />}>
-              <DonationMap donations={visibleDonations} userLocation={userLocation} onOpen={openFromMap} />
+              <DonationMap
+                donations={visibleDonations}
+                userLocation={userLocation}
+                onOpen={openFromMap}
+                onLocate={locate}
+                locating={locating}
+              />
             </Suspense>
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
-              <p>
-                Showing {visibleDonations.filter(hasLocation).length} of {visibleDonations.length} donations on the map.
-                Donations without a pin are placed by their address; ones whose address can't be found are left off.
-              </p>
-              {!userLocation && (
-                <button onClick={locate} disabled={locating} className="btn btn-secondary btn-sm">
-                  {locating ? "Finding you…" : "Show my location"}
-                </button>
-              )}
-            </div>
+            <p className="mt-3 text-xs text-slate-500">
+              Showing {visibleDonations.filter(hasLocation).length} of {visibleDonations.length} donations on the map.
+              Donations without a pin are placed by their address; ones whose address can't be found are left off.
+            </p>
           </div>
         ) : (
           <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">

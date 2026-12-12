@@ -88,3 +88,13 @@
     @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset whitespace-nowrap;
   }
 }
+
+/* Food-name labels next to map dots when zoomed in */
+.leaflet-tooltip.fb-map-label {
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #0f172a;
+  border-radius: 6px;
+  box-shadow: 0 1px 3px rgb(15 23 42 / 0.2);
+}

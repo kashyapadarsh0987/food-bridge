@@ -54,17 +54,33 @@ const nominatim = (path) =>
     return res.json();
   });
 
-// Address text -> { lat, lng }, or null if nothing matches.
+// Nominatim's place_rank: 26+ is a street or building; lower is an area like a town.
+const STREET_RANK = 25;
+
+// Address text -> { lat, lng, approx }, or null if nothing matches. If the full address
+// isn't found, retry without the first part (e.g. the shop name), down to the town.
+// `approx` is true when only an area (not the street) was found.
 const geocode = async (query) => {
-  const hits = await nominatim(`/search?format=jsonv2&limit=1&q=${encodeURIComponent(query)}`);
-  const hit = hits?.[0];
-  return hit ? { lat: Number(hit.lat), lng: Number(hit.lon) } : null;
+  const parts = String(query).split(",").map((p) => p.trim()).filter(Boolean);
+  for (let i = 0; i < parts.length && i < 3; i++) {
+    const q = parts.slice(i).join(", ");
+    const hits = await nominatim(`/search?format=jsonv2&limit=1&countrycodes=in&q=${encodeURIComponent(q)}`);
+    const hit = hits?.[0];
+    if (hit) {
+      return {
+        lat: Number(hit.lat),
+        lng: Number(hit.lon),
+        approx: i > 0 || Number(hit.place_rank) < STREET_RANK,
+      };
+    }
+  }
+  return null;
 };
 
 export const searchAddress = async (query) => {
   const hit = await geocode(query);
   if (!hit) throw new Error("Couldn't find that address. Try adding the city, or drop the pin on the map.");
-  return hit;
+  return { lat: hit.lat, lng: hit.lng };
 };
 
 // { lat, lng } -> a readable address, e.g. "12, MG Road, Koregaon Park, Pune, 411001".
@@ -84,7 +100,7 @@ export const reverseGeocode = async ({ lat, lng }) => {
 };
 
 // Cached lookup for donations saved without a map pin (older posts).
-const CACHE_KEY = "fb_geocode_v1";
+const CACHE_KEY = "fb_geocode_v2";
 const readCache = () => {
   try {
     return JSON.parse(localStorage.getItem(CACHE_KEY) || "{}");
@@ -114,6 +130,41 @@ export const geocodeCached = async (address) => {
     // storage full: fine, just don't cache
   }
   return result;
+};
+
+// Road route from one point to another with the free OSRM demo server (no key needed).
+// Returns { coords: [[lat, lng], ...], km, minutes }.
+const routeCache = new Map();
+export const roadRoute = async (from, to) => {
+  const key = [from.lat, from.lng, to.lat, to.lng].map((n) => n.toFixed(5)).join(",");
+  if (routeCache.has(key)) return routeCache.get(key);
+  const url = `https://router.project-osrm.org/route/v1/driving/${from.lng},${from.lat};${to.lng},${to.lat}?overview=full&geometries=geojson`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("Route service is busy");
+  const data = await res.json();
+  const r = data?.routes?.[0];
+  if (data?.code !== "Ok" || !r) throw new Error("No road route found");
+  const result = {
+    coords: r.geometry.coordinates.map(([lng, lat]) => [lat, lng]),
+    km: r.distance / 1000,
+    minutes: Math.round(r.duration / 60),
+  };
+  routeCache.set(key, result);
+  return result;
+};
+
+export const formatDuration = (minutes) => {
+  if (minutes < 60) return `${Math.max(1, minutes)} min`;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return m ? `${h} h ${m} min` : `${h} h`;
+};
+
+// Google Maps turn-by-turn directions, from `from` if known.
+export const routeDirectionsUrl = (from, d) => {
+  const dest = hasLocation(d) && !d.location.approx ? `${d.location.lat},${d.location.lng}` : d?.pickupAddress || "";
+  const origin = from ? `&origin=${from.lat},${from.lng}` : "";
+  return `https://www.google.com/maps/dir/?api=1${origin}&destination=${encodeURIComponent(dest)}`;
 };
 
 export const directionsUrl = (d) => {

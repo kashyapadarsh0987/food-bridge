@@ -42,7 +42,7 @@ export default function useDonationLocations(donations, enabled) {
         if (hasLocation(d) || !d.pickupAddress) return d;
         const address = d.pickupAddress.trim();
         const loc = found[address] ?? cachedLocation(address);
-        return loc ? { ...d, location: loc, approxLocation: true } : d;
+        return loc ? { ...d, location: loc, placedByAddress: true } : d;
       }),
     [donations, found]
   );

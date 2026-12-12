@@ -26,7 +26,7 @@ const parseLocation = (loc) => {
   const lng = Number(loc.lng);
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return undefined;
   if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return undefined;
-  return { lat, lng };
+  return { lat, lng, approx: false };
 };
 
 const parseWeight = (w) => {

@@ -31,6 +31,8 @@ const donationSchema = new mongoose.Schema(
     location: {
       lat: { type: Number },
       lng: { type: Number },
+      // True when the pin was placed from a town-level address, not an exact spot.
+      approx: { type: Boolean },
     },
     // The photo itself lives in the DonationPhoto collection so donation lists stay small.
     hasPhoto: { type: Boolean, default: false },
