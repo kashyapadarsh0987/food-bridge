@@ -121,7 +121,7 @@ const notifyReceiverOfApproval = ({ receiver, donor, donation }) => {
     `Pickup address: ${donation.pickupAddress}`,
   ];
   if (donor?.phone) lines.push(`Donor phone: ${donor.phone}`);
-  lines.push("After you collect the food, open My requests and tap Confirm pickup.");
+  lines.push("At pickup, ask the donor for their 4-digit pickup code, then open My requests, tap Confirm pickup and enter the code.");
   const { html, text } = layout("Your pickup request was approved", lines, {
     label: "Open My requests",
     href: appLink("/my-requests"),

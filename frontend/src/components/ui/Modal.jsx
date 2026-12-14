@@ -1,7 +1,9 @@
 import { useEffect } from "react";
 import { XIcon } from "./Icons";
+import { useT } from "../../i18n/core";
 
 export default function Modal({ open, onClose, title, description, children, size = "lg" }) {
+  const t = useT();
   useEffect(() => {
     if (!open) return;
     const onKey = (e) => e.key === "Escape" && onClose();
@@ -26,7 +28,7 @@ export default function Modal({ open, onClose, title, description, children, siz
             <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
             {description && <p className="mt-1 text-sm text-slate-500">{description}</p>}
           </div>
-          <button onClick={onClose} className="btn btn-ghost -mr-2 -mt-1 p-2" aria-label="Close">
+          <button onClick={onClose} className="btn btn-ghost -mr-2 -mt-1 p-2" aria-label={t("Close")}>
             <XIcon className="h-5 w-5" />
           </button>
         </div>

@@ -23,12 +23,18 @@ import { timeUntil } from "../lib/format";
 import { isDone, isInProgress, isOpen } from "../lib/status";
 import { distanceKm, getCurrentPosition, hasLocation } from "../lib/geo";
 import useDonationLocations from "../lib/useDonationLocations";
+import useChatSummary from "../lib/useChatSummary";
+import useTrust from "../lib/useTrust";
+import { ChatDialog } from "../components/features/Chat";
+import { RatingDialog } from "../components/features/Trust";
+import { useT } from "../i18n/core";
 
 const DonationMap = lazy(() => import("../components/map/DonationMap"));
 
 const urgencyRank = { Urgent: 0, Moderate: 1, Low: 2 };
 
 function FilterTabs({ value, onChange, options }) {
+  const t = useT();
   return (
     <div className="inline-flex rounded-lg bg-slate-100 p-1">
       {options.map((o) => (
@@ -39,7 +45,7 @@ function FilterTabs({ value, onChange, options }) {
             value === o.value ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"
           }`}
         >
-          {o.label}
+          {t(o.label)}
           {o.count !== undefined && (
             <span className={`ml-1.5 text-xs ${value === o.value ? "text-brand-600" : "text-slate-400"}`}>{o.count}</span>
           )}
@@ -50,8 +56,14 @@ function FilterTabs({ value, onChange, options }) {
 }
 
 export default function Donations() {
+  const t = useT();
   const user = getUser();
   const { notify } = useToast();
+  const isMember = user?.role === "donor" || user?.role === "receiver";
+  const chat = useChatSummary(isMember);
+  const [chatId, setChatId] = useState(null);
+  const [rateFor, setRateFor] = useState(null); // donation being rated
+  const [toRate, setToRate] = useState(new Set()); // donation ids I still need to rate
 
   const [donations, setDonations] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -109,10 +121,21 @@ export default function Donations() {
     }
   }, [user?.role]);
 
+  const loadToRate = useCallback(async () => {
+    if (!isMember) return;
+    try {
+      const { data } = await api.get("/ratings/pending");
+      setToRate(new Set(data.map((p) => p.donationId)));
+    } catch {
+      // Not critical: rate buttons just won't show.
+    }
+  }, [isMember]);
+
   const refresh = useCallback(() => {
     loadDonations();
     loadMyRequests();
-  }, [loadDonations, loadMyRequests]);
+    loadToRate();
+  }, [loadDonations, loadMyRequests, loadToRate]);
 
   useEffect(() => {
     refresh();
@@ -139,12 +162,12 @@ export default function Donations() {
       setUserLocation(pos);
       return pos;
     } catch (err) {
-      notify({ type: "error", title: "Couldn't find you", message: `${err.message}. Showing all donations instead.` });
+      notify({ type: "error", title: t("Couldn't find you"), message: t("{reason}. Showing all donations instead.", { reason: t(err.message) }) });
       return null;
     } finally {
       setLocating(false);
     }
-  }, [notify]);
+  }, [notify, t]);
 
   // Opening the map finds the user once, for distances and routes.
   useEffect(() => {
@@ -172,12 +195,12 @@ export default function Donations() {
     const { data } = await api.post("/donations", form);
     setShowForm(false);
     const bits = [];
-    if (data?.estimatedMeals) bits.push(`about ${data.estimatedMeals} meals`);
-    if (data?.urgency) bits.push(`${data.urgency.toLowerCase()} urgency`);
+    if (data?.estimatedMeals) bits.push(t("about {n} meals", { n: data.estimatedMeals }));
+    if (data?.urgency) bits.push(t("{urgency} urgency", { urgency: t(data.urgency).toLowerCase() }));
     notify({
       type: "success",
-      title: "Donation posted",
-      message: bits.length ? `AI estimates ${bits.join(", ")}.` : "Receivers can now request it.",
+      title: t("Donation posted"),
+      message: bits.length ? t("AI estimates {details}.", { details: bits.join(", ") }) : t("Receivers can now request it."),
     });
     loadDonations();
   };
@@ -289,11 +312,19 @@ export default function Donations() {
 
   const visibleDonations = useMemo(() => visible.map((v) => v.d), [visible]);
 
+  // Ratings and badges for the donors on screen and for NGOs in open request lists.
+  const trustIds = useMemo(() => {
+    const ids = visible.slice(0, 60).map(({ d }) => d.donor?._id);
+    for (const r of Object.values(requests)) if (r?.open && r.items) ids.push(...r.items.map((x) => x.receiver?._id));
+    return ids;
+  }, [visible, requests]);
+  const trust = useTrust(view === "grid" ? trustIds : []);
+
   const available = donations.filter(isOpen);
   const availableFresh = available.filter((d) => !timeUntil(d.expiryTime).expired);
   const urgentCount = availableFresh.filter((d) => d.urgency === "Urgent").length;
 
-  const header = {
+  const rawHeader = {
     donor: {
       eyebrow: "Donations",
       title: "Your food donations",
@@ -310,6 +341,7 @@ export default function Donations() {
       description: "Every donation on FoodBridge, with its pickup status.",
     },
   }[user?.role] || { title: "Donations" };
+  const header = Object.fromEntries(Object.entries(rawHeader).map(([k, v]) => [k, t(v)]));
 
   const filtersActive = status !== "all" || urgency !== "all" || query;
 
@@ -319,13 +351,13 @@ export default function Donations() {
         {...header}
         actions={
           <>
-            <button onClick={() => { setLoading(true); refresh(); }} className="btn btn-secondary" aria-label="Refresh donations">
+            <button onClick={() => { setLoading(true); refresh(); }} className="btn btn-secondary" aria-label={t("Refresh donations")}>
               <RefreshIcon className="h-4 w-4" />
-              <span className="hidden sm:inline">Refresh</span>
+              <span className="hidden sm:inline">{t("Refresh")}</span>
             </button>
             {user?.role === "donor" && (
               <button onClick={() => setShowForm(true)} className="btn btn-primary">
-                <PlusIcon className="h-4 w-4" /> Post a donation
+                <PlusIcon className="h-4 w-4" /> {t("Post a donation")}
               </button>
             )}
           </>
@@ -333,9 +365,8 @@ export default function Donations() {
       />
 
       {user?.role === "receiver" && user.isVerified === false && (
-        <Alert type="warning" title="Your account is awaiting verification" className="mt-6">
-          You can browse donations now. An admin needs to verify your organisation before your requests go through. If
-          you've been approved recently, log out and back in to refresh your status.
+        <Alert type="warning" title={t("Your account is awaiting verification")} className="mt-6">
+          {t("You can browse donations now. An admin needs to verify your organisation before your requests go through. If you've been approved recently, log out and back in to refresh your status.")}
         </Alert>
       )}
 
@@ -349,7 +380,7 @@ export default function Donations() {
         ].map(({ label, value, Icon, cls }) => (
           <span key={label} className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 ring-1 ring-inset ${cls}`}>
             <Icon className="h-4 w-4 opacity-70" />
-            <span className="font-semibold tabular-nums">{loading ? "…" : value}</span> {label}
+            <span className="font-semibold tabular-nums">{loading ? "…" : value}</span> {t(label)}
           </span>
         ))}
       </div>
@@ -386,25 +417,25 @@ export default function Donations() {
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search food, area, donor…"
+                placeholder={t("Search food, area, donor…")}
                 className="input py-2 pl-9"
-                aria-label="Search donations"
+                aria-label={t("Search donations")}
               />
             </div>
             <div className="flex gap-3">
-              <select value={urgency} onChange={(e) => setUrgency(e.target.value)} className="input w-auto py-2" aria-label="Filter by urgency">
-                <option value="all">Any urgency</option>
-                <option value="Urgent">Urgent</option>
-                <option value="Moderate">Moderate</option>
-                <option value="Low">Low</option>
+              <select value={urgency} onChange={(e) => setUrgency(e.target.value)} className="input w-auto py-2" aria-label={t("Filter by urgency")}>
+                <option value="all">{t("Any urgency")}</option>
+                <option value="Urgent">{t("Urgent")}</option>
+                <option value="Moderate">{t("Moderate")}</option>
+                <option value="Low">{t("Low")}</option>
               </select>
-              <select value={sort} onChange={(e) => handleSort(e.target.value)} disabled={locating} className="input w-auto py-2" aria-label="Sort donations">
-                <option value="newest">Newest first</option>
-                <option value="urgent">Most urgent</option>
-                <option value="expiry">Expiring soonest</option>
-                <option value="nearest">{locating ? "Finding you…" : "Nearest to me"}</option>
+              <select value={sort} onChange={(e) => handleSort(e.target.value)} disabled={locating} className="input w-auto py-2" aria-label={t("Sort donations")}>
+                <option value="newest">{t("Newest first")}</option>
+                <option value="urgent">{t("Most urgent")}</option>
+                <option value="expiry">{t("Expiring soonest")}</option>
+                <option value="nearest">{t(locating ? "Finding you…" : "Nearest to me")}</option>
               </select>
-              <div className="inline-flex shrink-0 rounded-lg bg-slate-100 p-1" role="group" aria-label="Choose view">
+              <div className="inline-flex shrink-0 rounded-lg bg-slate-100 p-1" role="group" aria-label={t("Choose view")}>
                 {[
                   { value: "grid", label: "List", Icon: GridIcon },
                   { value: "map", label: "Map", Icon: MapIcon },
@@ -418,7 +449,7 @@ export default function Donations() {
                     }`}
                   >
                     <Icon className="h-4 w-4" />
-                    {label}
+                    {t(label)}
                   </button>
                 ))}
               </div>
@@ -432,14 +463,14 @@ export default function Donations() {
         {error ? (
           <Alert
             type="error"
-            title="Couldn't load donations"
+            title={t("Couldn't load donations")}
             action={
               <button onClick={() => { setLoading(true); refresh(); }} className="btn btn-secondary btn-sm">
-                Try again
+                {t("Try again")}
               </button>
             }
           >
-            {error}. Check your connection and try again.
+            {t("{error}. Check your connection and try again.", { error: t(error) })}
           </Alert>
         ) : loading ? (
           <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
@@ -451,16 +482,16 @@ export default function Donations() {
           donations.length === 0 ? (
             <EmptyState
               icon={user?.role === "admin" ? ShieldIcon : PackageIcon}
-              title="No donations posted yet"
-              description={
+              title={t("No donations posted yet")}
+              description={t(
                 user?.role === "donor"
                   ? "Have surplus food? Post your first donation and nearby NGOs can request it."
                   : "New donations will show up here as soon as donors post them."
-              }
+              )}
               action={
                 user?.role === "donor" && (
                   <button onClick={() => setShowForm(true)} className="btn btn-primary">
-                    <PlusIcon className="h-4 w-4" /> Post a donation
+                    <PlusIcon className="h-4 w-4" /> {t("Post a donation")}
                   </button>
                 )
               }
@@ -468,8 +499,8 @@ export default function Donations() {
           ) : (
             <EmptyState
               icon={SearchIcon}
-              title="Nothing matches these filters"
-              description="Try another status, urgency or search term."
+              title={t("Nothing matches these filters")}
+              description={t("Try another status, urgency or search term.")}
               action={
                 filtersActive && (
                   <button
@@ -480,7 +511,7 @@ export default function Donations() {
                     }}
                     className="btn btn-secondary"
                   >
-                    Clear filters
+                    {t("Clear filters")}
                   </button>
                 )
               }
@@ -498,8 +529,8 @@ export default function Donations() {
               />
             </Suspense>
             <p className="mt-3 text-xs text-slate-500">
-              Showing {visibleDonations.filter(hasLocation).length} of {visibleDonations.length} donations on the map.
-              Donations without a pin are placed by their address; ones whose address can't be found are left off.
+              {t("Showing {shown} of {total} donations on the map.", { shown: visibleDonations.filter(hasLocation).length, total: visibleDonations.length })}{" "}
+              {t("Donations without a pin are placed by their address; ones whose address can't be found are left off.")}
             </p>
           </div>
         ) : (
@@ -518,6 +549,11 @@ export default function Donations() {
                 onToggleRequests={toggleRequests}
                 approvingId={approvingId}
                 onApprove={handleApprove}
+                trust={trust}
+                unread={chat.byRequest}
+                onChat={isMember ? setChatId : undefined}
+                needsRating={toRate.has(d._id)}
+                onRate={setRateFor}
               />
             ))}
           </div>
@@ -527,11 +563,31 @@ export default function Donations() {
       <Modal
         open={showForm}
         onClose={() => setShowForm(false)}
-        title="Post a donation"
-        description="Share the details so NGOs and volunteers can plan the pickup."
+        title={t("Post a donation")}
+        description={t("Share the details so NGOs and volunteers can plan the pickup.")}
       >
         <DonationForm onSubmit={handleCreate} onCancel={() => setShowForm(false)} />
       </Modal>
+
+      <ChatDialog open={!!chatId} requestId={chatId} onClose={() => { setChatId(null); chat.refresh(); }} onRead={chat.refresh} />
+
+      <RatingDialog
+        key={rateFor?._id || "none"}
+        open={!!rateFor}
+        donationId={rateFor?._id}
+        otherName={user?.role === "donor" ? rateFor?.claimedBy?.name : rateFor?.donor?.name}
+        otherId={user?.role === "donor" ? rateFor?.claimedBy?._id : rateFor?.donor?._id}
+        onClose={() => setRateFor(null)}
+        onRated={() => {
+          setToRate((s) => {
+            const next = new Set(s);
+            next.delete(rateFor?._id);
+            return next;
+          });
+          setRateFor(null);
+          notify({ type: "success", title: t("Thanks for your rating"), message: t("It helps everyone know who they can rely on.") });
+        }}
+      />
     </div>
   );
 }

@@ -37,6 +37,11 @@ const donationSchema = new mongoose.Schema(
     // The photo itself lives in the DonationPhoto collection so donation lists stay small.
     hasPhoto: { type: Boolean, default: false },
 
+    // 4-digit code the donor shows at pickup; the NGO must enter it to confirm the pickup.
+    // Never sent to anyone but the donor (select: false keeps it out of normal queries).
+    pickupCode: { type: String, default: null, select: false },
+    pickupCodeAttempts: { type: Number, default: 0, select: false },
+
     // Tracking timestamps.
     requestedAt: { type: Date, default: null },
     approvedAt: { type: Date, default: null },

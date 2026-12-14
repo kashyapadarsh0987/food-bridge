@@ -16,6 +16,8 @@ import {
   XIcon,
 } from "../ui/Icons";
 import { clearSession, getUser } from "../../lib/session";
+import LanguageSwitch from "../LanguageSwitch";
+import { useT } from "../../i18n/core";
 
 // Each item is active when the path matches and, if given, the query matches too.
 const sections = [
@@ -47,6 +49,7 @@ const titles = {
 const roleSubtitle = { donor: "Donor workspace", receiver: "NGO workspace", admin: "Admin workspace" };
 
 function SideNav({ user, onNavigate }) {
+  const t = useT();
   const location = useLocation();
   const query = new URLSearchParams(location.search);
 
@@ -57,7 +60,7 @@ function SideNav({ user, onNavigate }) {
         if (!items.length) return null;
         return (
           <div key={section.title}>
-            <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{section.title}</p>
+            <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{t(section.title)}</p>
             <ul className="mt-2 space-y-0.5">
               {items.map(({ to, label, icon: Icon, match }) => {
                 const path = to.split("?")[0];
@@ -73,7 +76,7 @@ function SideNav({ user, onNavigate }) {
                       }`}
                     >
                       <Icon className={`h-[18px] w-[18px] ${active ? "text-brand-400" : "text-slate-500 group-hover:text-slate-300"}`} />
-                      {label}
+                      {t(label)}
                       {active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-brand-400" />}
                     </Link>
                   </li>
@@ -88,6 +91,7 @@ function SideNav({ user, onNavigate }) {
 }
 
 function SidebarUser({ user, onLogout }) {
+  const t = useT();
   return (
     <div className="border-t border-white/10 p-3">
       <div className="flex items-center gap-3 rounded-lg p-2">
@@ -96,7 +100,7 @@ function SidebarUser({ user, onLogout }) {
           <p className="truncate text-sm font-semibold text-white">{user?.name}</p>
           <p className="truncate text-xs text-slate-400">{user?.email}</p>
         </div>
-        <button onClick={onLogout} className="rounded-md p-1.5 text-slate-400 transition hover:bg-white/10 hover:text-white" title="Log out" aria-label="Log out">
+        <button onClick={onLogout} className="rounded-md p-1.5 text-slate-400 transition hover:bg-white/10 hover:text-white" title={t("Log out")} aria-label={t("Log out")}>
           <LogOutIcon className="h-4 w-4" />
         </button>
       </div>
@@ -105,6 +109,7 @@ function SidebarUser({ user, onLogout }) {
 }
 
 export default function AppLayout() {
+  const t = useT();
   const user = getUser();
   const navigate = useNavigate();
   const location = useLocation();
@@ -130,10 +135,11 @@ export default function AppLayout() {
     navigate("/login");
   };
 
-  const pageTitle =
+  const pageTitle = t(
     location.pathname === "/donations" && new URLSearchParams(location.search).get("view") === "map"
       ? "Live map"
-      : titles[location.pathname] || "FoodBridge";
+      : titles[location.pathname] || "FoodBridge"
+  );
 
   const brand = (
     <div className="flex h-16 shrink-0 items-center gap-3 border-b border-white/10 px-5">
@@ -147,7 +153,7 @@ export default function AppLayout() {
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col bg-slate-950 lg:flex">
         {brand}
         <div className="px-5 pt-4">
-          <p className="text-xs font-medium text-slate-500">{roleSubtitle[user?.role] || "Workspace"}</p>
+          <p className="text-xs font-medium text-slate-500">{t(roleSubtitle[user?.role] || "Workspace")}</p>
         </div>
         <SideNav user={user} />
         <SidebarUser user={user} onLogout={handleLogout} />
@@ -160,7 +166,7 @@ export default function AppLayout() {
           <aside className="absolute inset-y-0 left-0 flex w-72 animate-slide-up flex-col bg-slate-950 shadow-xl">
             <div className="flex h-16 items-center justify-between border-b border-white/10 px-5">
               <Logo to="/dashboard" light />
-              <button onClick={() => setMobileOpen(false)} className="rounded-md p-1.5 text-slate-400 hover:bg-white/10 hover:text-white" aria-label="Close menu">
+              <button onClick={() => setMobileOpen(false)} className="rounded-md p-1.5 text-slate-400 hover:bg-white/10 hover:text-white" aria-label={t("Close menu")}>
                 <XIcon className="h-5 w-5" />
               </button>
             </div>
@@ -174,15 +180,16 @@ export default function AppLayout() {
         {/* Top bar */}
         <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-md">
           <div className="flex h-16 items-center gap-3 px-4 sm:px-6 lg:px-8">
-            <button onClick={() => setMobileOpen(true)} className="btn btn-ghost -ml-2 p-2 lg:hidden" aria-label="Open menu">
+            <button onClick={() => setMobileOpen(true)} className="btn btn-ghost -ml-2 p-2 lg:hidden" aria-label={t("Open menu")}>
               <MenuIcon className="h-6 w-6" />
             </button>
             <div className="min-w-0">
-              <p className="hidden text-xs font-medium text-slate-400 sm:block">FoodBridge / {roleSubtitle[user?.role] || "Workspace"}</p>
+              <p className="hidden text-xs font-medium text-slate-400 sm:block">FoodBridge / {t(roleSubtitle[user?.role] || "Workspace")}</p>
               <p className="truncate text-sm font-semibold text-slate-900 sm:text-base">{pageTitle}</p>
             </div>
 
             <div className="ml-auto flex items-center gap-2">
+              <LanguageSwitch />
               <div className="relative" ref={menuRef}>
                 <button
                   onClick={() => setMenuOpen((o) => !o)}
@@ -193,7 +200,7 @@ export default function AppLayout() {
                   <Avatar name={user?.name} size="sm" />
                   <span className="hidden text-left leading-tight sm:block">
                     <span className="block max-w-[10rem] truncate text-sm font-semibold text-slate-900">{user?.name}</span>
-                    <span className="block text-xs capitalize text-slate-500">{user?.role === "receiver" ? "NGO / volunteer" : user?.role}</span>
+                    <span className="block text-xs capitalize text-slate-500">{t(user?.role === "receiver" ? "NGO / volunteer" : user?.role === "donor" ? "Donor" : user?.role === "admin" ? "Admin" : user?.role)}</span>
                   </span>
                   <ChevronDownIcon className={`h-4 w-4 text-slate-400 transition ${menuOpen ? "rotate-180" : ""}`} />
                 </button>
@@ -213,7 +220,7 @@ export default function AppLayout() {
                       onClick={() => setMenuOpen(false)}
                       className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                     >
-                      Home page
+                      {t("Home page")}
                     </Link>
                     <button
                       role="menuitem"
@@ -221,7 +228,7 @@ export default function AppLayout() {
                       className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-red-50 hover:text-red-700"
                     >
                       <LogOutIcon className="h-4 w-4" />
-                      Log out
+                      {t("Log out")}
                     </button>
                   </div>
                 )}
@@ -236,8 +243,8 @@ export default function AppLayout() {
 
         <footer className="border-t border-slate-200/80 bg-white">
           <div className="flex flex-col items-center justify-between gap-2 px-4 py-4 text-xs text-slate-500 sm:flex-row sm:px-6 lg:px-8">
-            <p>© {new Date().getFullYear()} FoodBridge. Rescue surplus food, feed communities.</p>
-            <p>AI insights are estimates. Always check food before serving.</p>
+            <p>© {new Date().getFullYear()} FoodBridge. {t("Rescue surplus food, feed communities.")}</p>
+            <p>{t("AI insights are estimates. Always check food before serving.")}</p>
           </div>
         </footer>
       </div>

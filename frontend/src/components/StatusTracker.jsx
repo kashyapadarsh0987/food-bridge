@@ -1,14 +1,16 @@
 import { STAGES, normaliseStatus, stageIndex, stageTime } from "../lib/status";
 import { formatDateTime } from "../lib/format";
 import { CheckIcon } from "./ui/Icons";
+import { useT } from "../i18n/core";
 
 // Five-step progress bar: Available -> Requested -> Approved -> Picked up -> Delivered.
 export default function StatusTracker({ donation, compact = false }) {
+  const t = useT();
   const current = stageIndex(donation?.status);
   const done = normaliseStatus(donation?.status) === "delivered";
 
   return (
-    <ol className="flex items-start" aria-label="Pickup progress">
+    <ol className="flex items-start" aria-label={t("Pickup progress")}>
       {STAGES.map((s, i) => {
         const reached = i <= current;
         const isCurrent = i === current && !done;
@@ -25,7 +27,7 @@ export default function StatusTracker({ donation, compact = false }) {
               className={`relative grid h-5 w-5 place-items-center rounded-full text-white ring-4 ring-white ${
                 reached ? "bg-brand-600" : "bg-slate-200"
               } ${isCurrent ? "outline-2 outline-offset-1 outline-brand-300" : ""}`}
-              title={at ? `${s.label} · ${formatDateTime(at)}` : s.label}
+              title={at ? `${t(s.label)} · ${formatDateTime(at)}` : t(s.label)}
             >
               {reached && <CheckIcon className="h-3 w-3" strokeWidth={3} />}
             </span>
@@ -34,7 +36,7 @@ export default function StatusTracker({ donation, compact = false }) {
                 isCurrent ? "font-semibold text-brand-700" : reached ? "font-medium text-slate-700" : "text-slate-400"
               }`}
             >
-              {s.label}
+              {t(s.label)}
             </span>
             {!compact && at && reached && <span className="mt-0.5 text-[10px] text-slate-400">{formatDateTime(at)}</span>}
           </li>

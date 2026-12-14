@@ -6,8 +6,10 @@ import { Field, IconInput, PasswordInput } from "../components/ui/FormField";
 import { Alert, Spinner } from "../components/ui/Feedback";
 import { ArrowRightIcon, LockIcon, MailIcon, ShieldIcon } from "../components/ui/Icons";
 import { getUser, setSession } from "../lib/session";
+import { useT } from "../i18n/core";
 
 export default function Login() {
+  const t = useT();
   const [form, setForm] = useState({ email: "", password: "" });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -34,7 +36,7 @@ export default function Login() {
       const from = location.state?.from;
       navigate(from && from !== "/login" ? from : "/dashboard", { replace: true });
     } catch (err) {
-      setError(err.response?.data?.message || "Login failed. Please check your connection and try again.");
+      setError(t(err.response?.data?.message || "Login failed. Please check your connection and try again."));
     } finally {
       setLoading(false);
     }
@@ -42,22 +44,24 @@ export default function Login() {
 
   return (
     <AuthLayout
-      title="Welcome back"
-      subtitle="Log in to post donations, request food or manage the platform."
+      title={t("Welcome back")}
+      subtitle={t("Log in to post donations, request food or manage the platform.")}
       footer={
         <>
-          New to FoodBridge?{" "}
+          {t("New to FoodBridge?")}{" "}
           <Link to="/register" className="font-semibold text-brand-600 hover:text-brand-700">
-            Create an account
+            {t("Create an account")}
           </Link>
         </>
       }
     >
       {registered && (
-        <Alert type="success" title="Account created" className="mb-6">
-          {registeredRole === "receiver"
-            ? "Log in to browse donations. You can request food once an admin verifies your organisation."
-            : "Log in with your new account to get started."}
+        <Alert type="success" title={t("Account created")} className="mb-6">
+          {t(
+            registeredRole === "receiver"
+              ? "Log in to browse donations. You can request food once an admin verifies your organisation."
+              : "Log in with your new account to get started."
+          )}
         </Alert>
       )}
       {error && (
@@ -86,7 +90,7 @@ export default function Login() {
             icon={LockIcon}
             name="password"
             autoComplete="current-password"
-            placeholder="Enter your password"
+            placeholder={t("Enter your password")}
             value={form.password}
             onChange={handleChange}
             required
@@ -95,11 +99,11 @@ export default function Login() {
         <button type="submit" disabled={loading} className="btn btn-primary btn-lg w-full">
           {loading ? (
             <>
-              <Spinner /> Logging in…
+              <Spinner /> {t("Logging in…")}
             </>
           ) : (
             <>
-              Log in <ArrowRightIcon className="h-4 w-4" />
+              {t("Log in")} <ArrowRightIcon className="h-4 w-4" />
             </>
           )}
         </button>
@@ -108,7 +112,7 @@ export default function Login() {
       <div className="mt-6 flex items-start gap-3 rounded-xl bg-slate-50 p-4 text-xs text-slate-500 ring-1 ring-inset ring-slate-200">
         <ShieldIcon className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
         <p>
-          Donors, NGOs and admins all log in here. Admin accounts also get the admin console in their menu.
+          {t("Donors, NGOs and admins all log in here. Admin accounts also get the admin console in their menu.")}
         </p>
       </div>
     </AuthLayout>

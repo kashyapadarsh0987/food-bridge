@@ -1,3 +1,5 @@
+import { locale, t } from "../i18n/core";
+
 // Count items per day for the last `days` days, by a date field.
 export function dailySeries(items, days = 14, field = "createdAt", now = new Date()) {
   const start = new Date(now);
@@ -15,7 +17,7 @@ export function dailySeries(items, days = 14, field = "createdAt", now = new Dat
     if (idx >= 0 && idx < days) buckets[idx].value += 1;
   });
   return buckets.map(({ date, value }) => {
-    const label = date.toLocaleDateString(undefined, { day: "numeric", month: "short" });
-    return { label, value, title: `${label}: ${value} donation${value === 1 ? "" : "s"}` };
+    const label = date.toLocaleDateString(locale(), { day: "numeric", month: "short" });
+    return { label, value, title: `${label}: ${value === 1 ? t("1 donation") : t("{n} donations", { n: value })}` };
   });
 }

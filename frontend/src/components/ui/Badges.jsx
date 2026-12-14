@@ -1,3 +1,4 @@
+import { useT } from "../../i18n/core";
 import { AlertIcon, ClockIcon, CheckCircleIcon, InboxIcon, TruckIcon } from "./Icons";
 
 const urgencyStyles = {
@@ -7,14 +8,15 @@ const urgencyStyles = {
 };
 
 export function UrgencyBadge({ urgency }) {
+  const t = useT();
   const s = urgencyStyles[urgency] || { cls: "bg-slate-50 text-slate-600 ring-slate-500/20", dot: "bg-slate-400" };
   return (
-    <span className={`badge ${s.cls}`} title="AI urgency classification">
+    <span className={`badge ${s.cls}`} title={t("AI urgency classification")}>
       <span className="relative flex h-2 w-2">
         {s.pulse && <span className={`absolute inline-flex h-full w-full animate-ping rounded-full ${s.dot} opacity-60`} />}
         <span className={`relative inline-flex h-2 w-2 rounded-full ${s.dot}`} />
       </span>
-      {urgency || "Unrated"}
+      {t(urgency || "Unrated")}
     </span>
   );
 }
@@ -30,24 +32,26 @@ const statusStyles = {
 };
 
 export function StatusBadge({ status }) {
+  const t = useT();
   const s = statusStyles[status] || { cls: "bg-slate-50 text-slate-600 ring-slate-500/20", label: status, Icon: ClockIcon };
   const { Icon } = s;
   return (
     <span className={`badge ${s.cls}`}>
       <Icon className="h-3.5 w-3.5" />
-      {s.label}
+      {t(s.label)}
     </span>
   );
 }
 
 export function RoleBadge({ role }) {
+  const t = useT();
   const styles = {
     donor: "bg-brand-50 text-brand-700 ring-brand-600/20",
     receiver: "bg-sky-50 text-sky-700 ring-sky-600/20",
     admin: "bg-slate-900 text-white ring-slate-900",
   };
   const labels = { donor: "Donor", receiver: "Receiver", admin: "Admin" };
-  return <span className={`badge ${styles[role] || "bg-slate-50 text-slate-600 ring-slate-500/20"}`}>{labels[role] || role}</span>;
+  return <span className={`badge ${styles[role] || "bg-slate-50 text-slate-600 ring-slate-500/20"}`}>{t(labels[role] || role)}</span>;
 }
 
 const requestStyles = {
@@ -57,12 +61,13 @@ const requestStyles = {
 };
 
 export function RequestBadge({ status }) {
+  const t = useT();
   const s = requestStyles[status] || requestStyles.pending;
   const { Icon } = s;
   return (
     <span className={`badge ${s.cls}`}>
       <Icon className="h-3.5 w-3.5" />
-      {s.label}
+      {t(s.label)}
     </span>
   );
 }

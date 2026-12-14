@@ -9,10 +9,12 @@ export const distanceKm = (a, b) => {
   return 2 * R * Math.asin(Math.sqrt(h));
 };
 
+import { t } from "../i18n/core";
+
 export const formatDistance = (km) => {
   if (km == null) return "";
-  if (km < 1) return `${Math.round(km * 1000)} m away`;
-  return `${km < 10 ? km.toFixed(1) : Math.round(km)} km away`;
+  if (km < 1) return t("{n} m away", { n: Math.round(km * 1000) });
+  return t("{n} km away", { n: km < 10 ? km.toFixed(1) : Math.round(km) });
 };
 
 export const hasLocation = (d) => d?.location && d.location.lat != null && d.location.lng != null;
@@ -154,10 +156,10 @@ export const roadRoute = async (from, to) => {
 };
 
 export const formatDuration = (minutes) => {
-  if (minutes < 60) return `${Math.max(1, minutes)} min`;
+  if (minutes < 60) return t("{n} min", { n: Math.max(1, minutes) });
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
-  return m ? `${h} h ${m} min` : `${h} h`;
+  return m ? t("{h} h {m} min", { h, m }) : t("{h} h", { h });
 };
 
 // Google Maps turn-by-turn directions, from `from` if known.

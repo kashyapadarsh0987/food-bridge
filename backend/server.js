@@ -7,6 +7,9 @@ const donationRoutes = require("./routes/donationRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const requestRoutes = require("./routes/requestRoutes");
 const statsRoutes = require("./routes/statsRoutes");
+const chatRoutes = require("./routes/chatRoutes");
+const ratingRoutes = require("./routes/ratingRoutes");
+const userRoutes = require("./routes/userRoutes");
 
 const app = express();
 app.use(cors());
@@ -17,6 +20,9 @@ app.use("/api/donations", donationRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/requests", requestRoutes);
 app.use("/api/stats", statsRoutes);
+app.use("/api/chat", chatRoutes);
+app.use("/api/ratings", ratingRoutes);
+app.use("/api/users", userRoutes);
 
 app.get("/", (req, res) => {
   res.send("FoodBridge API is running");

@@ -1,10 +1,12 @@
 const express = require("express");
 const Donation = require("../models/Donation");
+const Request = require("../models/Request");
 const DonationPhoto = require("../models/DonationPhoto");
 const { protect, authorize } = require("../middleware/auth");
 const estimateMeals = require("../utils/estimateMeals");
 const classifyUrgency = require("../utils/classifyUrgency");
 const geocodeAddress = require("../utils/geocode");
+const { newPickupCode } = require("../utils/pickupCode");
 
 const router = express.Router();
 
@@ -36,11 +38,52 @@ const parseWeight = (w) => {
 
 router.get("/", protect, async (req, res) => {
   try {
+    const isDonor = req.user.role === "donor";
     const donations = await Donation.find()
+      .select(isDonor ? "+pickupCode" : "")
       .populate("donor", "name email phone")
       .populate("claimedBy", "name")
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .lean();
+
+    // Only the donor sees the pickup code and which request was approved (for the chat).
+    const mineIds = [];
+    for (const d of donations) {
+      const mine = isDonor && String(d.donor?._id) === req.user.id;
+      if (mine) mineIds.push(d._id);
+      if (!mine || d.status !== "claimed") {
+        delete d.pickupCode;
+      } else if (!d.pickupCode) {
+        // Approved before pickup codes existed: give it one now.
+        d.pickupCode = newPickupCode();
+        await Donation.updateOne({ _id: d._id, pickupCode: null }, { pickupCode: d.pickupCode, pickupCodeAttempts: 0 });
+      }
+    }
+    if (mineIds.length) {
+      const approved = await Request.find({ donation: { $in: mineIds }, status: "approved" }).select("donation").lean();
+      const byDonation = new Map(approved.map((r) => [String(r.donation), String(r._id)]));
+      for (const d of donations) {
+        const id = byDonation.get(String(d._id));
+        if (id) d.approvedRequestId = id;
+      }
+    }
     res.json(donations);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
+// Donor: make a new pickup code (for example after too many wrong tries).
+router.post("/:id/pickup-code", protect, authorize("donor"), async (req, res) => {
+  try {
+    const pickupCode = newPickupCode();
+    const donation = await Donation.findOneAndUpdate(
+      { _id: req.params.id, donor: req.user.id, status: "claimed" },
+      { pickupCode, pickupCodeAttempts: 0 },
+      { returnDocument: "after" }
+    );
+    if (!donation) return res.status(400).json({ message: "A pickup code is only needed while a pickup is waiting" });
+    res.json({ pickupCode });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }

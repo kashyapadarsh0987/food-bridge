@@ -13,12 +13,14 @@ import {
   CheckCircleIcon,
   ClockIcon,
   InboxIcon,
+  LeafIcon,
   MapIcon,
   PackageIcon,
   PlusIcon,
   RefreshIcon,
   ScaleIcon,
   ShieldIcon,
+  StarIcon,
   TruckIcon,
   UsersIcon,
   UtensilsIcon,
@@ -26,8 +28,12 @@ import {
 import { getUser } from "../lib/session";
 import { timeAgo, timeUntil } from "../lib/format";
 import { isDone, isInProgress, isOpen, normaliseStatus } from "../lib/status";
+import { locale, useT } from "../i18n/core";
+import useTrust from "../lib/useTrust";
+import ImpactReportButton from "../components/features/ImpactReport";
+import { RatingDialog, TrustLine, BadgeChips } from "../components/features/Trust";
 
-const nf = (n, digits = 0) => Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: digits });
+const nf = (n, digits = 0) => Number(n || 0).toLocaleString(locale(), { maximumFractionDigits: digits });
 const WEEK = 7 * 86400000;
 const urgencyRank = { Urgent: 0, Moderate: 1, Low: 2 };
 
@@ -75,17 +81,18 @@ function Thumb({ d }) {
 }
 
 function DonationTable({ rows, showDonor }) {
-  if (!rows.length) return <p className="py-6 text-center text-sm text-slate-500">No donations yet.</p>;
+  const t = useT();
+  if (!rows.length) return <p className="py-6 text-center text-sm text-slate-500">{t("No donations yet.")}</p>;
   return (
     <div className="-mx-5 -my-5 overflow-x-auto">
       <table className="min-w-full text-sm">
         <thead>
           <tr className="border-b border-slate-100 bg-slate-50/60 text-left text-xs font-medium uppercase tracking-wide text-slate-500">
-            <th className="px-5 py-2.5">Food</th>
-            {showDonor && <th className="px-3 py-2.5">Donor</th>}
-            <th className="px-3 py-2.5">Urgency</th>
-            <th className="px-3 py-2.5">Status</th>
-            <th className="px-5 py-2.5 text-right">Posted</th>
+            <th className="px-5 py-2.5">{t("Food")}</th>
+            {showDonor && <th className="px-3 py-2.5">{t("Donor")}</th>}
+            <th className="px-3 py-2.5">{t("Urgency")}</th>
+            <th className="px-3 py-2.5">{t("Status")}</th>
+            <th className="px-5 py-2.5 text-right">{t("Posted")}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
@@ -117,8 +124,12 @@ function DonationTable({ rows, showDonor }) {
 }
 
 export default function Dashboard() {
+  const t = useT();
   const user = getUser();
   const role = user?.role;
+  const [toRate, setToRate] = useState([]);
+  const [rateFor, setRateFor] = useState(null);
+  const myTrust = useTrust(role === "donor" || role === "receiver" ? [user?.id] : [])[user?.id];
   const [donations, setDonations] = useState([]);
   const [impact, setImpact] = useState(null);
   const [requests, setRequests] = useState([]);
@@ -135,6 +146,7 @@ export default function Dashboard() {
       api.get("/stats/me").then(({ data }) => setImpact(data)).catch(() => setImpact(null)),
     ];
     if (role === "receiver") jobs.push(api.get("/requests/mine").then(({ data }) => setRequests(data)).catch(() => {}));
+    if (role === "donor" || role === "receiver") jobs.push(api.get("/ratings/pending").then(({ data }) => setToRate(data)).catch(() => {}));
     if (role === "admin") {
       jobs.push(api.get("/admin/unverified").then(({ data }) => setPending(data)).catch(() => {}));
       jobs.push(api.get("/admin/users").then(({ data }) => setUsers(data)).catch(() => {}));
@@ -157,11 +169,11 @@ export default function Dashboard() {
   const scope = role === "donor" ? mine : donations;
   const thisWeek = scope.filter((d) => d.createdAt && now - new Date(d.createdAt) < WEEK).length;
   const series = useMemo(() => dailySeries(scope, 14), [scope]);
-  const parts = useMemo(() => statusParts(scope), [scope]);
+  const parts = useMemo(() => statusParts(scope).map((p) => ({ ...p, label: t(p.label) })), [scope, t]);
   const openFresh = donations.filter((d) => isOpen(d) && !timeUntil(d.expiryTime).expired);
 
-  const firstName = user?.name?.split(" ")[0] || "there";
-  const today = new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+  const firstName = user?.name?.split(" ")[0] || t("there");
+  const today = new Date().toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" });
 
   // ----- KPI cards per role -----
   const meals = nf(impact?.mealsRescued);
@@ -169,59 +181,62 @@ export default function Dashboard() {
   const kpis =
     role === "donor"
       ? [
-          { label: "Donations posted", value: nf(mine.length), icon: PackageIcon, tone: "brand", delta: thisWeek ? `+${thisWeek} this week` : null, hint: thisWeek ? null : "None this week" },
-          { label: "Waiting for you", value: nf(mine.filter((d) => d.status === "requested").length), icon: InboxIcon, tone: "amber", hint: "Requests to review" },
-          { label: "Meals rescued", value: meals, icon: UtensilsIcon, tone: "sky", hint: `${nf(impact?.donationsRescued)} donations collected` },
-          { label: "Food rescued", value: kg, icon: ScaleIcon, tone: "violet", hint: "Saved from waste" },
+          { label: t("Donations posted"), value: nf(mine.length), icon: PackageIcon, tone: "brand", delta: thisWeek ? t("+{n} this week", { n: thisWeek }) : null, hint: thisWeek ? null : t("None this week") },
+          { label: t("Waiting for you"), value: nf(mine.filter((d) => d.status === "requested").length), icon: InboxIcon, tone: "amber", hint: t("Requests to review") },
+          { label: t("Meals rescued"), value: meals, icon: UtensilsIcon, tone: "sky", hint: t("{n} donations collected", { n: nf(impact?.donationsRescued) }) },
+          { label: t("Food rescued"), value: kg, icon: ScaleIcon, tone: "violet", hint: t("{n} kg CO₂ avoided", { n: nf(impact?.co2Kg) }) },
         ]
       : role === "receiver"
       ? [
-          { label: "Available now", value: nf(openFresh.length), icon: PackageIcon, tone: "brand", hint: `About ${nf(openFresh.reduce((s, d) => s + (Number(d.estimatedMeals) || 0), 0))} meals` },
-          { label: "Urgent pickups", value: nf(openFresh.filter((d) => d.urgency === "Urgent").length), icon: AlertIcon, tone: "red", hint: "Move these first" },
-          { label: "Pickups to collect", value: nf(impact?.activePickups), icon: TruckIcon, tone: "amber", hint: "Approved for you" },
-          { label: "Meals you've rescued", value: meals, icon: CheckCircleIcon, tone: "violet", hint: `${kg} of food` },
+          { label: t("Available now"), value: nf(openFresh.length), icon: PackageIcon, tone: "brand", hint: t("About {n} meals", { n: nf(openFresh.reduce((s, d) => s + (Number(d.estimatedMeals) || 0), 0)) }) },
+          { label: t("Urgent pickups"), value: nf(openFresh.filter((d) => d.urgency === "Urgent").length), icon: AlertIcon, tone: "red", hint: t("Move these first") },
+          { label: t("Pickups to collect"), value: nf(impact?.activePickups), icon: TruckIcon, tone: "amber", hint: t("Approved for you") },
+          { label: t("Meals you've rescued"), value: meals, icon: CheckCircleIcon, tone: "violet", hint: t("{kg} of food", { kg }) },
         ]
       : [
-          { label: "Total donations", value: nf(donations.length), icon: PackageIcon, tone: "brand", delta: thisWeek ? `+${thisWeek} this week` : null, hint: `${nf(donations.filter(isOpen).length)} open now` },
-          { label: "Pending verifications", value: nf(pending.length), icon: ShieldIcon, tone: pending.length ? "amber" : "slate", hint: "NGOs waiting for approval" },
-          { label: "Meals rescued", value: meals, icon: UtensilsIcon, tone: "sky", hint: `${nf(impact?.donationsRescued)} donations collected` },
-          { label: "Registered users", value: nf(users.length), icon: UsersIcon, tone: "violet", hint: `${nf(users.filter((u) => u.role === "receiver").length)} NGOs · ${nf(users.filter((u) => u.role === "donor").length)} donors` },
+          { label: t("Total donations"), value: nf(donations.length), icon: PackageIcon, tone: "brand", delta: thisWeek ? t("+{n} this week", { n: thisWeek }) : null, hint: t("{n} open now", { n: nf(donations.filter(isOpen).length) }) },
+          { label: t("Pending verifications"), value: nf(pending.length), icon: ShieldIcon, tone: pending.length ? "amber" : "slate", hint: t("NGOs waiting for approval") },
+          { label: t("Meals rescued"), value: meals, icon: UtensilsIcon, tone: "sky", hint: t("{n} donations collected", { n: nf(impact?.donationsRescued) }) },
+          { label: t("Registered users"), value: nf(users.length), icon: UsersIcon, tone: "violet", hint: t("{ngos} NGOs · {donors} donors", { ngos: nf(users.filter((u) => u.role === "receiver").length), donors: nf(users.filter((u) => u.role === "donor").length) }) },
         ];
 
   const header = {
     donor: {
-      title: `Good to see you, ${firstName}`,
-      description: "Here's how your food donations are doing.",
+      title: t("Good to see you, {name}", { name: firstName }),
+      description: t("Here's how your food donations are doing."),
       actions: (
-        <Link to="/donations?new=1" className="btn btn-primary">
-          <PlusIcon className="h-4 w-4" /> Post a donation
-        </Link>
+        <>
+          <ImpactReportButton />
+          <Link to="/donations?new=1" className="btn btn-primary">
+            <PlusIcon className="h-4 w-4" /> {t("Post a donation")}
+          </Link>
+        </>
       ),
     },
     receiver: {
-      title: `Good to see you, ${firstName}`,
-      description: "Food available to collect and your pickups, at a glance.",
+      title: t("Good to see you, {name}", { name: firstName }),
+      description: t("Food available to collect and your pickups, at a glance."),
       actions: (
         <>
           <Link to="/donations?view=map" className="btn btn-secondary">
-            <MapIcon className="h-4 w-4" /> Open map
+            <MapIcon className="h-4 w-4" /> {t("Open map")}
           </Link>
           <Link to="/donations" className="btn btn-primary">
-            <PackageIcon className="h-4 w-4" /> Find food
+            <PackageIcon className="h-4 w-4" /> {t("Find food")}
           </Link>
         </>
       ),
     },
     admin: {
-      title: "Platform overview",
-      description: "Activity, verifications and impact across FoodBridge.",
+      title: t("Platform overview"),
+      description: t("Activity, verifications and impact across FoodBridge."),
       actions: (
         <Link to="/admin" className="btn btn-primary">
-          <ShieldIcon className="h-4 w-4" /> Review verifications
+          <ShieldIcon className="h-4 w-4" /> {t("Review verifications")}
         </Link>
       ),
     },
-  }[role] || { title: "Overview" };
+  }[role] || { title: t("Overview") };
 
   // ----- role-specific panels -----
   const needsReview = mine.filter((d) => d.status === "requested");
@@ -250,7 +265,7 @@ export default function Dashboard() {
         description={header.description}
         actions={
           <>
-            <button onClick={load} className="btn btn-secondary" aria-label="Refresh">
+            <button onClick={load} className="btn btn-secondary" aria-label={t("Refresh")}>
               <RefreshIcon className="h-4 w-4" />
             </button>
             {header.actions}
@@ -259,15 +274,40 @@ export default function Dashboard() {
       />
 
       {role === "receiver" && user.isVerified === false && (
-        <Alert type="warning" title="Your organisation is awaiting verification" className="mt-6">
-          You can browse donations now. An admin needs to verify you before your requests go through. If you were approved
-          recently, log out and back in.
+        <Alert type="warning" title={t("Your organisation is awaiting verification")} className="mt-6">
+          {t("You can browse donations now. An admin needs to verify you before your requests go through. If you were approved recently, log out and back in.")}
         </Alert>
       )}
       {error && (
-        <Alert type="error" title={error} className="mt-6" action={<button onClick={load} className="btn btn-secondary btn-sm">Try again</button>}>
-          Check your connection and try again.
+        <Alert type="error" title={t(error)} className="mt-6" action={<button onClick={load} className="btn btn-secondary btn-sm">{t("Try again")}</button>}>
+          {t("Check your connection and try again.")}
         </Alert>
+      )}
+
+      {(role === "donor" || role === "receiver") && (myTrust || toRate.length > 0) && (
+        <div className="card mt-6 flex flex-col gap-4 p-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-center gap-4">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-amber-50 text-amber-500">
+              <StarIcon className="h-6 w-6 fill-amber-400" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-slate-900">{t("Your reputation")}</p>
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                <TrustLine trust={myTrust} showBadges={false} />
+                <BadgeChips badges={myTrust?.badges || []} max={5} />
+              </div>
+            </div>
+          </div>
+          {toRate.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+              <p className="text-sm text-slate-600">{t("{n} finished pickups are waiting for your rating", { n: toRate.length })}</p>
+              <button onClick={() => setRateFor(toRate[0])} className="btn btn-primary btn-sm">
+                <StarIcon className="h-3.5 w-3.5" />
+                {t("Rate {name}", { name: toRate[0].other?.name || (role === "donor" ? t("the NGO") : t("the donor")) })}
+              </button>
+            </div>
+          )}
+        </div>
       )}
 
       <div className="mt-6 grid grid-cols-2 gap-4 xl:grid-cols-4">
@@ -279,26 +319,26 @@ export default function Dashboard() {
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <Panel
           className="lg:col-span-2"
-          title={role === "donor" ? "Your donations, last 14 days" : "Donations posted, last 14 days"}
-          description={`${nf(thisWeek)} in the last 7 days`}
-          action={<PanelLink to="/donations">All donations</PanelLink>}
+          title={t(role === "donor" ? "Your donations, last 14 days" : "Donations posted, last 14 days")}
+          description={t("{n} in the last 7 days", { n: nf(thisWeek) })}
+          action={<PanelLink to="/donations">{t("All donations")}</PanelLink>}
         >
           {loading ? <div className="h-48 animate-pulse rounded-xl bg-slate-50" /> : <BarChart data={series} />}
         </Panel>
-        <Panel title="Pickup pipeline" description={`${rescueRate}% delivered`}>
-          {loading ? <div className="h-40 animate-pulse rounded-xl bg-slate-50" /> : <DonutChart parts={parts} centerLabel="Donations" />}
+        <Panel title={t("Pickup pipeline")} description={t("{n}% delivered", { n: rescueRate })}>
+          {loading ? <div className="h-40 animate-pulse rounded-xl bg-slate-50" /> : <DonutChart parts={parts} centerLabel={t("Donations")} />}
         </Panel>
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         {role === "donor" && (
           <>
-            <Panel title="Needs your attention" description="NGOs have asked for these donations" action={<PanelLink to="/donations">Review</PanelLink>}>
+            <Panel title={t("Needs your attention")} description={t("NGOs have asked for these donations")} action={<PanelLink to="/donations">{t("Review")}</PanelLink>}>
               {needsReview.length === 0 ? (
                 <div className="flex flex-col items-center py-6 text-center">
                   <CheckCircleIcon className="h-8 w-8 text-emerald-400" />
-                  <p className="mt-2 text-sm font-medium text-slate-700">Nothing to review</p>
-                  <p className="text-xs text-slate-500">New pickup requests will show up here.</p>
+                  <p className="mt-2 text-sm font-medium text-slate-700">{t("Nothing to review")}</p>
+                  <p className="text-xs text-slate-500">{t("New pickup requests will show up here.")}</p>
                 </div>
               ) : (
                 <ul className="-my-2 divide-y divide-slate-100">
@@ -307,15 +347,15 @@ export default function Dashboard() {
                       <Thumb d={d} />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium text-slate-900">{d.foodType}</p>
-                        <p className="text-xs text-amber-700">Request waiting · {timeUntil(d.expiryTime).label}</p>
+                        <p className="text-xs text-amber-700">{t("Request waiting")} · {timeUntil(d.expiryTime).label}</p>
                       </div>
-                      <Link to="/donations" className="btn btn-secondary btn-sm">Open</Link>
+                      <Link to="/donations" className="btn btn-secondary btn-sm">{t("Open")}</Link>
                     </li>
                   ))}
                 </ul>
               )}
             </Panel>
-            <Panel className="lg:col-span-2" title="Recent donations" action={<PanelLink to="/donations">View all</PanelLink>}>
+            <Panel className="lg:col-span-2" title={t("Recent donations")} action={<PanelLink to="/donations">{t("View all")}</PanelLink>}>
               <DonationTable rows={mine.slice(0, 6)} />
             </Panel>
           </>
@@ -323,9 +363,9 @@ export default function Dashboard() {
 
         {role === "receiver" && (
           <>
-            <Panel className="lg:col-span-2" title="Most urgent food near you" description="Sorted by urgency, then time left" action={<PanelLink to="/donations">Browse all</PanelLink>}>
+            <Panel className="lg:col-span-2" title={t("Most urgent food near you")} description={t("Sorted by urgency, then time left")} action={<PanelLink to="/donations">{t("Browse all")}</PanelLink>}>
               {urgentFood.length === 0 ? (
-                <p className="py-6 text-center text-sm text-slate-500">No food is waiting right now. Check back soon.</p>
+                <p className="py-6 text-center text-sm text-slate-500">{t("No food is waiting right now. Check back soon.")}</p>
               ) : (
                 <ul className="-my-2 divide-y divide-slate-100">
                   {urgentFood.map((d) => {
@@ -350,16 +390,16 @@ export default function Dashboard() {
                 </ul>
               )}
             </Panel>
-            <Panel title="Your active requests" action={<PanelLink to="/my-requests">My requests</PanelLink>}>
+            <Panel title={t("Your active requests")} action={<PanelLink to="/my-requests">{t("My requests")}</PanelLink>}>
               {activeRequests.length === 0 ? (
-                <p className="py-6 text-center text-sm text-slate-500">No active requests. Find food and request a pickup.</p>
+                <p className="py-6 text-center text-sm text-slate-500">{t("No active requests. Find food and request a pickup.")}</p>
               ) : (
                 <ul className="-my-2 divide-y divide-slate-100">
                   {activeRequests.slice(0, 5).map((r) => (
                     <li key={r._id} className="flex items-center gap-3 py-3">
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium text-slate-900">{r.donation?.foodType}</p>
-                        <p className="text-xs text-slate-500">{r.createdAt ? `Requested ${timeAgo(r.createdAt)}` : ""}</p>
+                        <p className="text-xs text-slate-500">{r.createdAt ? t("Requested {time}", { time: timeAgo(r.createdAt) }) : ""}</p>
                       </div>
                       {r.status === "approved" ? <StatusBadge status={r.donation?.status} /> : <RequestBadge status={r.status} />}
                     </li>
@@ -372,11 +412,11 @@ export default function Dashboard() {
 
         {role === "admin" && (
           <>
-            <Panel title="Waiting for verification" description="Check each organisation is genuine" action={<PanelLink to="/admin">Review all</PanelLink>}>
+            <Panel title={t("Waiting for verification")} description={t("Check each organisation is genuine")} action={<PanelLink to="/admin">{t("Review all")}</PanelLink>}>
               {pending.length === 0 ? (
                 <div className="flex flex-col items-center py-6 text-center">
                   <CheckCircleIcon className="h-8 w-8 text-emerald-400" />
-                  <p className="mt-2 text-sm font-medium text-slate-700">All caught up</p>
+                  <p className="mt-2 text-sm font-medium text-slate-700">{t("All caught up")}</p>
                 </div>
               ) : (
                 <ul className="-my-2 divide-y divide-slate-100">
@@ -385,16 +425,16 @@ export default function Dashboard() {
                       <Avatar name={u.name} size="sm" />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium text-slate-900">{u.name}</p>
-                        <p className="truncate text-xs text-slate-500">{u.createdAt ? `Signed up ${timeAgo(u.createdAt)}` : u.email}</p>
+                        <p className="truncate text-xs text-slate-500">{u.createdAt ? t("Signed up {time}", { time: timeAgo(u.createdAt) }) : u.email}</p>
                       </div>
                     </li>
                   ))}
                 </ul>
               )}
             </Panel>
-            <Panel title="Top donors" description="By number of donations">
+            <Panel title={t("Top donors")} description={t("By number of donations")}>
               {topDonors.length === 0 ? (
-                <p className="py-6 text-center text-sm text-slate-500">No donations yet.</p>
+                <p className="py-6 text-center text-sm text-slate-500">{t("No donations yet.")}</p>
               ) : (
                 <div className="space-y-4">
                   {topDonors.map(([name, n]) => (
@@ -403,12 +443,13 @@ export default function Dashboard() {
                 </div>
               )}
             </Panel>
-            <Panel title="Impact so far">
+            <Panel title={t("Impact so far")}>
               <dl className="space-y-4">
                 {[
-                  ["Meals rescued", meals, UtensilsIcon],
-                  ["Food saved from waste", kg, ScaleIcon],
-                  ["Donations delivered", nf(impact?.donationsRescued), TruckIcon],
+                  [t("Meals rescued"), meals, UtensilsIcon],
+                  [t("Food saved from waste"), kg, ScaleIcon],
+                  [t("CO₂ avoided"), `${nf(impact?.co2Kg)} kg`, LeafIcon],
+                  [t("Donations delivered"), nf(impact?.donationsRescued), TruckIcon],
                 ].map(([label, value, Icon]) => (
                   <div key={label} className="flex items-center gap-3">
                     <span className="grid h-9 w-9 place-items-center rounded-lg bg-brand-50 text-brand-600">
@@ -420,12 +461,25 @@ export default function Dashboard() {
                 ))}
               </dl>
             </Panel>
-            <Panel className="lg:col-span-3" title="Latest donations" action={<PanelLink to="/donations">View all</PanelLink>}>
+            <Panel className="lg:col-span-3" title={t("Latest donations")} action={<PanelLink to="/donations">{t("View all")}</PanelLink>}>
               <DonationTable rows={donations.slice(0, 8)} showDonor />
             </Panel>
           </>
         )}
       </div>
+
+      <RatingDialog
+        key={rateFor?.donationId || "none"}
+        open={!!rateFor}
+        donationId={rateFor?.donationId}
+        otherName={rateFor?.other?.name}
+        otherId={rateFor?.other?._id}
+        onClose={() => setRateFor(null)}
+        onRated={() => {
+          setToRate((list) => list.filter((p) => p.donationId !== rateFor?.donationId));
+          setRateFor(null);
+        }}
+      />
     </div>
   );
 }

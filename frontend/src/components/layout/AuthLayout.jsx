@@ -1,5 +1,7 @@
 import Logo from "../ui/Logo";
 import { CheckCircleIcon, LeafIcon } from "../ui/Icons";
+import LanguageSwitch from "../LanguageSwitch";
+import { useT } from "../../i18n/core";
 
 const points = [
   "AI estimates how many meals each donation can serve",
@@ -8,6 +10,7 @@ const points = [
 ];
 
 export default function AuthLayout({ title, subtitle, children, footer }) {
+  const t = useT();
   return (
     <div className="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
       {/* Brand panel */}
@@ -22,17 +25,16 @@ export default function AuthLayout({ title, subtitle, children, footer }) {
 
         <div className="relative max-w-md">
           <h2 className="text-4xl font-bold leading-tight tracking-tight text-white">
-            Good food should feed people, not landfills.
+            {t("Good food should feed people, not landfills.")}
           </h2>
           <p className="mt-4 text-lg text-brand-100/80">
-            FoodBridge connects restaurants, caterers and households with surplus food to the NGOs and volunteers who
-            can get it to people in need, fast.
+            {t("FoodBridge connects restaurants, caterers and households with surplus food to the NGOs and volunteers who can get it to people in need, fast.")}
           </p>
           <ul className="mt-8 space-y-3">
             {points.map((p) => (
               <li key={p} className="flex items-start gap-3 text-brand-50/90">
                 <CheckCircleIcon className="mt-0.5 h-5 w-5 shrink-0 text-brand-300" />
-                <span>{p}</span>
+                <span>{t(p)}</span>
               </li>
             ))}
           </ul>
@@ -43,8 +45,11 @@ export default function AuthLayout({ title, subtitle, children, footer }) {
 
       {/* Form panel */}
       <main className="flex flex-col bg-white px-4 py-8 sm:px-8">
-        <div className="lg:hidden">
-          <Logo />
+        <div className="flex items-center justify-between gap-3">
+          <span className="lg:hidden">
+            <Logo />
+          </span>
+          <LanguageSwitch className="ml-auto" />
         </div>
         <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-10">
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">{title}</h1>

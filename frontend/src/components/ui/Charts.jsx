@@ -1,7 +1,10 @@
 // Small dependency-free charts drawn with SVG and CSS.
 
+import { useT } from "../../i18n/core";
+
 // Vertical bars, one per day. `data` is [{ label, value, title }].
 export function BarChart({ data, height = 180, color = "#059669", emptyText = "No activity yet" }) {
+  const t = useT();
   const max = Math.max(1, ...data.map((d) => d.value));
   const total = data.reduce((s, d) => s + d.value, 0);
   const ticks = [max, Math.round(max / 2), 0].filter((v, i, a) => a.indexOf(v) === i);
@@ -35,7 +38,7 @@ export function BarChart({ data, height = 180, color = "#059669", emptyText = "N
             ))}
           </div>
           {total === 0 && (
-            <div className="absolute inset-0 grid place-items-center text-sm text-slate-400">{emptyText}</div>
+            <div className="absolute inset-0 grid place-items-center text-sm text-slate-400">{t(emptyText)}</div>
           )}
         </div>
       </div>

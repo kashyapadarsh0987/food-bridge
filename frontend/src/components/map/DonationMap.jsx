@@ -9,6 +9,7 @@ import {
   routeDirectionsUrl,
 } from "../../lib/geo";
 import { isOpen } from "../../lib/status";
+import { t, useI18n } from "../../i18n/core";
 
 const MAX_ROUTES = 10;
 const SPREAD_ZOOM = 15; // from this zoom, dots on the same spot spread apart
@@ -47,30 +48,30 @@ const donationBlock = (d, { userLocation, route, onOpen, onRoute }) => {
       el(
         "p",
         "margin:4px 0 0;font-size:11px;color:#b45309",
-        d.location?.approx ? "Approximate spot: only the area was found. Check the full address." : "Placed by address."
+        t(d.location?.approx ? "Approximate spot: only the area was found. Check the full address." : "Placed by address.")
       )
     );
   }
   if (route) {
     box.append(
-      el("p", "margin:4px 0 0;font-size:12px;font-weight:600;color:#047857", `${route.km.toFixed(1)} km by road · about ${formatDuration(route.minutes)}`)
+      el("p", "margin:4px 0 0;font-size:12px;font-weight:600;color:#047857", t("{km} km by road · about {time}", { km: route.km.toFixed(1), time: formatDuration(route.minutes) }))
     );
   } else {
     const km = distanceKm(userLocation, d.location);
-    if (km != null) box.append(el("p", "margin:4px 0 0;font-size:12px;font-weight:600;color:#047857", `${formatDistance(km)} (straight line)`));
+    if (km != null) box.append(el("p", "margin:4px 0 0;font-size:12px;font-weight:600;color:#047857", t("{distance} (straight line)", { distance: formatDistance(km) })));
   }
   const row = el("div", "display:flex;flex-wrap:wrap;gap:6px;margin-top:8px");
   if (onOpen) {
-    const b = smallBtn("View details", true);
+    const b = smallBtn(t("View details"), true);
     b.onclick = () => onOpen(d);
     row.append(b);
   }
   if (userLocation && onRoute) {
-    const b = smallBtn("Show route");
+    const b = smallBtn(t("Show route"));
     b.onclick = () => onRoute(d);
     row.append(b);
   }
-  const a = el("a", "font-size:12px;font-weight:600;color:#047857;align-self:center", "Directions ↗");
+  const a = el("a", "font-size:12px;font-weight:600;color:#047857;align-self:center", t("Directions") + " ↗");
   a.href = routeDirectionsUrl(userLocation, d);
   a.target = "_blank";
   a.rel = "noreferrer";
@@ -81,7 +82,7 @@ const donationBlock = (d, { userLocation, route, onOpen, onRoute }) => {
 
 const groupPopup = (list, opts) => {
   const wrap = el("div", "min-width:200px;max-height:260px;overflow:auto");
-  if (list.length > 1) wrap.append(el("p", "margin:0 0 6px;font-size:12px;font-weight:600;color:#475569", `${list.length} donations at this spot`));
+  if (list.length > 1) wrap.append(el("p", "margin:0 0 6px;font-size:12px;font-weight:600;color:#475569", t("{n} donations at this spot", { n: list.length })));
   list.forEach((d, i) => {
     if (i > 0) wrap.append(el("hr", "border:0;border-top:1px solid #e2e8f0;margin:8px 0"));
     const r = opts.routesRef.current[d._id];
@@ -106,6 +107,7 @@ const countIcon = (n, color) =>
   });
 
 export default function DonationMap({ donations, userLocation, onOpen, onLocate, locating, className = "h-[32rem]" }) {
+  const { lang } = useI18n();
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const markerLayerRef = useRef(null);
@@ -229,9 +231,9 @@ export default function DonationMap({ donations, userLocation, onOpen, onLocate,
       const { lat, lng } = list[0].location;
 
       if (list.length > 1 && !spread) {
-        L.marker([lat, lng], { icon: countIcon(list.length, colorOf(list[0])), title: `${list.length} donations` })
+        L.marker([lat, lng], { icon: countIcon(list.length, colorOf(list[0])), title: t("{n} donations", { n: list.length }) })
           .bindPopup(() => groupPopup(list, popupOpts), { maxWidth: 280 })
-          .bindTooltip(`${list.length} donations here. Tap to see them, or zoom in.`, { direction: "top", offset: [0, -14] })
+          .bindTooltip(t("{n} donations here. Tap to see them, or zoom in.", { n: list.length }), { direction: "top", offset: [0, -14] })
           .addTo(layer);
         return;
       }
@@ -261,10 +263,10 @@ export default function DonationMap({ donations, userLocation, onOpen, onLocate,
 
     if (userLocation) {
       L.circleMarker([userLocation.lat, userLocation.lng], { radius: 7, weight: 3, color: "#fff", fillColor: "#2563eb", fillOpacity: 1 })
-        .bindTooltip("You are here")
+        .bindTooltip(t("You are here"))
         .addTo(layer);
     }
-  }, [located, userLocation, onOpen, showOneRoute, zoom]);
+  }, [located, userLocation, onOpen, showOneRoute, zoom, lang]);
 
   // Fit the view when the set of points changes (not on every zoom).
   useEffect(() => {
@@ -309,10 +311,10 @@ export default function DonationMap({ donations, userLocation, onOpen, onLocate,
           weight: d._id === focusId ? 6 : 4,
           opacity: d._id === focusId || !focusId ? 0.85 : 0.45,
         })
-          .bindTooltip(`${d.foodType}: ${r.km.toFixed(1)} km by road, about ${formatDuration(r.minutes)}`, { sticky: true })
+          .bindTooltip(t("{food}: {km} km by road, about {time}", { food: d.foodType, km: r.km.toFixed(1), time: formatDuration(r.minutes) }), { sticky: true })
           .addTo(layer);
       });
-  }, [routes, showAllRoutes, focusId, byDistance, located]);
+  }, [routes, showAllRoutes, focusId, byDistance, located, lang]);
 
   const routeList = byDistance
     .filter((d) => (showAllRoutes || d._id === focusId) && routes[d._id])
@@ -331,19 +333,19 @@ export default function DonationMap({ donations, userLocation, onOpen, onLocate,
             }}
             className={`btn btn-sm ${showAllRoutes ? "btn-primary" : "btn-secondary"}`}
           >
-            {showAllRoutes ? "Hide road routes" : "Show road routes to donations"}
+            {t(showAllRoutes ? "Hide road routes" : "Show road routes to donations")}
           </button>
         ) : (
           <button onClick={onLocate} disabled={locating} className="btn btn-secondary btn-sm">
-            {locating ? "Finding you…" : "Show my location and routes"}
+            {t(locating ? "Finding you…" : "Show my location and routes")}
           </button>
         )}
-        {routing && <span className="text-xs text-slate-500">Finding road routes…</span>}
+        {routing && <span className="text-xs text-slate-500">{t("Finding road routes…")}</span>}
         <span className="hidden text-xs text-slate-500 lg:inline">
-          Drag the map or use the arrows to move around. Scroll or pinch to zoom.
+          {t("Drag the map or use the arrows to move around. Scroll or pinch to zoom.")}
         </span>
         <button onClick={() => setExpanded((v) => !v)} className="btn btn-secondary btn-sm ml-auto">
-          {expanded ? "Exit full screen" : "Full screen"}
+          {t(expanded ? "Exit full screen" : "Full screen")}
         </button>
       </div>
 
@@ -352,14 +354,14 @@ export default function DonationMap({ donations, userLocation, onOpen, onLocate,
         <div
           ref={containerRef}
           tabIndex={0}
-          aria-label="Map of donations. Drag, or use the arrow keys, to move around."
+          aria-label={t("Map of donations. Drag, or use the arrow keys, to move around.")}
           className="isolate z-0 h-full w-full overflow-hidden rounded-2xl border border-slate-200"
         />
       </div>
 
       {routeList.length > 0 && !expanded && (
         <div className="card mt-4 overflow-hidden">
-          <p className="border-b border-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-900">Nearest by road</p>
+          <p className="border-b border-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-900">{t("Nearest by road")}</p>
           <ul className="divide-y divide-slate-100">
             {routeList.map(({ d, r }) => (
               <li key={d._id} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-sm">
@@ -369,20 +371,20 @@ export default function DonationMap({ donations, userLocation, onOpen, onLocate,
                   <span className="text-slate-500"> · {d.pickupAddress}</span>
                 </span>
                 <span className="text-slate-600">
-                  {r.error ? "No road route" : `${r.km.toFixed(1)} km · ${formatDuration(r.minutes)}`}
+                  {r.error ? t("No road route") : `${t("{n} km", { n: r.km.toFixed(1) })} · ${formatDuration(r.minutes)}`}
                 </span>
                 <button onClick={() => showOneRoute(d)} className="btn btn-ghost btn-sm">
-                  Show
+                  {t("Show")}
                 </button>
                 <a href={routeDirectionsUrl(userLocation, d)} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm">
-                  Directions
+                  {t("Directions")}
                 </a>
               </li>
             ))}
           </ul>
           {failed && (
             <p className="border-t border-slate-100 px-4 py-2.5 text-xs text-slate-500">
-              The free route service couldn't answer for some donations. The Directions button still opens Google Maps.
+              {t("The free route service couldn't answer for some donations. The Directions button still opens Google Maps.")}
             </p>
           )}
         </div>

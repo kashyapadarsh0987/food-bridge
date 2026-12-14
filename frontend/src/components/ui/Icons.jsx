@@ -245,3 +245,40 @@ export const ListIcon = make(
     <path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01" />
   </>
 );
+export const ChatIcon = make(
+  <>
+    <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12Z" />
+    <path d="M8.5 11h7M8.5 14h4" />
+  </>
+);
+export const SendIcon = make(
+  <>
+    <path d="m4 12 16-8-6 16-2.5-6.5L4 12Z" />
+    <path d="M11.5 13.5 20 4" />
+  </>
+);
+export const StarIcon = make(<path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8L12 3.5Z" />);
+export const KeyIcon = make(
+  <>
+    <circle cx="8" cy="15" r="4" />
+    <path d="m11 12 9-9M16 7l3 3M14 9l2 2" />
+  </>
+);
+export const DownloadIcon = make(
+  <>
+    <path d="M12 4v11M7 10.5l5 5 5-5" />
+    <path d="M5 20h14" />
+  </>
+);
+export const AwardIcon = make(
+  <>
+    <circle cx="12" cy="9" r="5.5" />
+    <path d="m8.5 13.5-1.5 7 5-2.5 5 2.5-1.5-7" />
+  </>
+);
+export const LanguagesIcon = make(
+  <>
+    <path d="M4 5h9M8.5 3v2M6 5c.8 3.5 3 6 6 7.5M11 5c-.8 3.5-3 6-6 7.5" />
+    <path d="m12 21 4.5-10 4.5 10M13.6 17.5h5.8" />
+  </>
+);

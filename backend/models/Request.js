@@ -9,6 +9,9 @@ const requestSchema = new mongoose.Schema(
       enum: ["pending", "approved", "rejected"],
       default: "pending",
     },
+    // When each side last opened the chat for this request, for unread counts.
+    donorReadAt: { type: Date, default: null },
+    receiverReadAt: { type: Date, default: null },
   },
   { timestamps: true }
 );

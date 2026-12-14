@@ -3,6 +3,10 @@
 // Statuses that count as "rescued": the NGO has collected the food.
 const RESCUED_STATUSES = ["picked_up", "delivered", "completed"];
 
+// Roughly 2.5 kg of CO2-equivalent is avoided for every kg of food that isn't wasted
+// (a widely used estimate based on FAO food-waste footprint figures).
+const CO2_PER_KG = 2.5;
+
 // Roughly 0.4 kg of food per meal, used only when no weight is known.
 const KG_PER_MEAL = 0.4;
 
@@ -36,7 +40,8 @@ const summarise = (donations) => {
     donationsRescued: rescued.length,
     mealsRescued: Math.round(meals),
     kgRescued: Math.round(kg * 10) / 10,
+    co2Kg: Math.round(kg * CO2_PER_KG),
   };
 };
 
-module.exports = { RESCUED_STATUSES, parseKgFromQuantity, donationKg, summarise };
+module.exports = { RESCUED_STATUSES, CO2_PER_KG, parseKgFromQuantity, donationKg, summarise };

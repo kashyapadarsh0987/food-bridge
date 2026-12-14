@@ -1,5 +1,6 @@
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { t } from "../../i18n/core";
 
 // Free OpenStreetMap tiles; no API key needed. Attribution is required by OSM.
 export const addTiles = (map) =>
@@ -40,8 +41,8 @@ const PanControl = L.Control.extend({
       const a = L.DomUtil.create("a", `fb-pan-${name}`, wrap);
       a.href = "#";
       a.role = "button";
-      a.title = title;
-      a.setAttribute("aria-label", title);
+      a.title = t(title);
+      a.setAttribute("aria-label", t(title));
       a.textContent = label;
       L.DomEvent.disableClickPropagation(a);
       L.DomEvent.on(a, "click", (e) => {

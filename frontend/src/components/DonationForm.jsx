@@ -4,6 +4,7 @@ import { Alert, Spinner } from "./ui/Feedback";
 import { CameraIcon, CrosshairIcon, MapPinIcon, SearchIcon, SparklesIcon, TrashIcon } from "./ui/Icons";
 import { compressImage } from "../lib/image";
 import { getCurrentPosition, reverseGeocode, searchAddress } from "../lib/geo";
+import { useT } from "../i18n/core";
 
 const LocationPicker = lazy(() => import("./map/LocationPicker"));
 
@@ -23,6 +24,7 @@ const presets = [
 ];
 
 export default function DonationForm({ onSubmit, onCancel }) {
+  const t = useT();
   const [form, setForm] = useState(empty);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -138,7 +140,7 @@ export default function DonationForm({ onSubmit, onCancel }) {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
-      {error && <Alert type="error">{error}</Alert>}
+      {error && <Alert type="error">{t(error)}</Alert>}
 
       <div className="grid gap-5 sm:grid-cols-2">
         <Field label="Food type" htmlFor="foodType">
@@ -147,7 +149,7 @@ export default function DonationForm({ onSubmit, onCancel }) {
             className="input"
             type="text"
             name="foodType"
-            placeholder="e.g. Veg biryani, bread, fruit"
+            placeholder={t("e.g. Veg biryani, bread, fruit")}
             value={form.foodType}
             onChange={handleChange}
             required
@@ -160,7 +162,7 @@ export default function DonationForm({ onSubmit, onCancel }) {
             className="input"
             type="text"
             name="quantity"
-            placeholder="e.g. 10 kg, 20 plates"
+            placeholder={t("e.g. 10 kg, 20 plates")}
             value={form.quantity}
             onChange={handleChange}
             required
@@ -177,7 +179,7 @@ export default function DonationForm({ onSubmit, onCancel }) {
             name="weightKg"
             min="0"
             step="0.1"
-            placeholder="e.g. 8"
+            placeholder={t("e.g. 8")}
             value={form.weightKg}
             onChange={handleChange}
           />
@@ -186,18 +188,18 @@ export default function DonationForm({ onSubmit, onCancel }) {
           <input ref={fileRef} type="file" accept="image/*" capture="environment" className="sr-only" onChange={handlePhoto} />
           {photo ? (
             <div className="flex items-center gap-3">
-              <img src={photo} alt="Food preview" className="h-[2.65rem] w-16 rounded-lg object-cover ring-1 ring-slate-200" />
+              <img src={photo} alt={t("Food preview")} className="h-[2.65rem] w-16 rounded-lg object-cover ring-1 ring-slate-200" />
               <button type="button" onClick={() => fileRef.current?.click()} className="btn btn-secondary btn-sm">
-                Change
+                {t("Change")}
               </button>
-              <button type="button" onClick={() => setPhoto(null)} className="btn btn-ghost btn-sm text-red-600" aria-label="Remove photo">
+              <button type="button" onClick={() => setPhoto(null)} className="btn btn-ghost btn-sm text-red-600" aria-label={t("Remove photo")}>
                 <TrashIcon className="h-4 w-4" />
               </button>
             </div>
           ) : (
             <button type="button" onClick={() => fileRef.current?.click()} disabled={photoBusy} className="btn btn-secondary w-full">
               {photoBusy ? <Spinner /> : <CameraIcon className="h-4 w-4" />}
-              {photoBusy ? "Preparing photo…" : "Add a photo"}
+              {t(photoBusy ? "Preparing photo…" : "Add a photo")}
             </button>
           )}
         </Field>
@@ -209,7 +211,7 @@ export default function DonationForm({ onSubmit, onCancel }) {
           className="input"
           type="text"
           name="pickupAddress"
-          placeholder="Building, street, area, city"
+          placeholder={t("Building, street, area, city")}
           value={form.pickupAddress}
           onChange={handleChange}
           required
@@ -217,33 +219,33 @@ export default function DonationForm({ onSubmit, onCancel }) {
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <button type="button" onClick={useMyLocation} disabled={!!locBusy} className="btn btn-secondary btn-sm">
             {locBusy === "gps" ? <Spinner className="h-3.5 w-3.5" /> : <CrosshairIcon className="h-3.5 w-3.5" />}
-            Use my location
+            {t("Use my location")}
           </button>
           <button type="button" onClick={findAddress} disabled={!!locBusy} className="btn btn-secondary btn-sm">
             {locBusy === "search" ? <Spinner className="h-3.5 w-3.5" /> : <SearchIcon className="h-3.5 w-3.5" />}
-            Find address on map
+            {t("Find address on map")}
           </button>
           {!showMap && (
             <button type="button" onClick={() => setShowMap(true)} className="btn btn-ghost btn-sm">
-              <MapPinIcon className="h-3.5 w-3.5" /> Drop a pin
+              <MapPinIcon className="h-3.5 w-3.5" /> {t("Drop a pin")}
             </button>
           )}
           {location && (
-            <span className="text-xs font-medium text-brand-700">Pin set · NGOs will see it on the map</span>
+            <span className="text-xs font-medium text-brand-700">{t("Pin set · NGOs will see it on the map")}</span>
           )}
         </div>
-        {locError && <p className="mt-1.5 text-xs text-red-600">{locError}</p>}
-        {!locError && locNote && <p className="mt-1.5 text-xs text-slate-500">{locNote}</p>}
+        {locError && <p className="mt-1.5 text-xs text-red-600">{t(locError)}</p>}
+        {!locError && locNote && <p className="mt-1.5 text-xs text-slate-500">{t(locNote)}</p>}
         {showMap && (
           <div className="mt-3">
             <Suspense fallback={<div className="h-56 animate-pulse rounded-xl bg-slate-100" />}>
               <LocationPicker value={location} onChange={handlePin} />
             </Suspense>
             <div className="mt-1.5 flex items-center justify-between gap-3 text-xs text-slate-500">
-              <span>Tap the map or drag the pin to the exact pickup spot.</span>
+              <span>{t("Tap the map or drag the pin to the exact pickup spot.")}</span>
               {location && (
                 <button type="button" onClick={() => setLocation(null)} className="font-medium text-slate-600 hover:text-red-600">
-                  Remove pin
+                  {t("Remove pin")}
                 </button>
               )}
             </div>
@@ -270,7 +272,7 @@ export default function DonationForm({ onSubmit, onCancel }) {
               onClick={() => setPreset(p.hours)}
               className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-600 transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
             >
-              {p.label}
+              {t(p.label)}
             </button>
           ))}
         </div>
@@ -281,7 +283,7 @@ export default function DonationForm({ onSubmit, onCancel }) {
           id="description"
           className="input min-h-24 resize-y"
           name="description"
-          placeholder="Packaging, dietary notes (veg / non-veg / contains nuts), pickup instructions…"
+          placeholder={t("Packaging, dietary notes (veg / non-veg / contains nuts), pickup instructions…")}
           value={form.description}
           onChange={handleChange}
         />
@@ -289,20 +291,20 @@ export default function DonationForm({ onSubmit, onCancel }) {
 
       <div className="flex items-start gap-3 rounded-xl bg-brand-50/70 p-4 text-sm text-brand-900 ring-1 ring-inset ring-brand-100">
         <SparklesIcon className="mt-0.5 h-5 w-5 shrink-0 text-brand-600" />
-        <p>When you post, AI estimates the number of meals, tags the urgency and adds a food safety tip.</p>
+        <p>{t("When you post, AI estimates the number of meals, tags the urgency and adds a food safety tip.")}</p>
       </div>
 
       <div className="flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:justify-end">
         <button type="button" onClick={onCancel} className="btn btn-secondary" disabled={loading}>
-          Cancel
+          {t("Cancel")}
         </button>
         <button type="submit" disabled={loading} className="btn btn-primary">
           {loading ? (
             <>
-              <Spinner /> AI is analysing…
+              <Spinner /> {t("AI is analysing…")}
             </>
           ) : (
-            "Post donation"
+            t("Post donation")
           )}
         </button>
       </div>

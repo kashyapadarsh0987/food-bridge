@@ -22,8 +22,10 @@ import {
 } from "../components/ui/Icons";
 import { formatDate, timeAgo } from "../lib/format";
 import { isOpen } from "../lib/status";
+import { locale, useT } from "../i18n/core";
 
 function UsersTable() {
+  const t = useT();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -83,7 +85,7 @@ function UsersTable() {
                 role === value ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"
               }`}
             >
-              {label}
+              {t(label)}
               <span className={`ml-1.5 text-xs ${role === value ? "text-brand-600" : "text-slate-400"}`}>{counts[value]}</span>
             </button>
           ))}
@@ -95,12 +97,12 @@ function UsersTable() {
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search name, email, phone…"
+              placeholder={t("Search name, email, phone…")}
               className="input py-2 pl-9"
-              aria-label="Search users"
+              aria-label={t("Search users")}
             />
           </div>
-          <button onClick={load} className="btn btn-secondary" aria-label="Refresh users">
+          <button onClick={load} className="btn btn-secondary" aria-label={t("Refresh users")}>
             <RefreshIcon className="h-4 w-4" />
           </button>
         </div>
@@ -108,8 +110,8 @@ function UsersTable() {
 
       {error ? (
         <div className="p-4">
-          <Alert type="error" title="Couldn't load users">
-            {error}.
+          <Alert type="error" title={t("Couldn't load users")}>
+            {t(error)}.
           </Alert>
         </div>
       ) : loading ? (
@@ -119,18 +121,18 @@ function UsersTable() {
           ))}
         </div>
       ) : rows.length === 0 ? (
-        <p className="p-10 text-center text-sm text-slate-500">No users match.</p>
+        <p className="p-10 text-center text-sm text-slate-500">{t("No users match.")}</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm">
             <thead>
               <tr className="border-b border-slate-100 bg-slate-50/60 text-left text-xs font-medium uppercase tracking-wide text-slate-500">
-                <th className="px-5 py-2.5">User</th>
-                <th className="px-3 py-2.5">Role</th>
-                <th className="px-3 py-2.5">Status</th>
-                <th className="px-3 py-2.5">Phone</th>
-                <th className="px-3 py-2.5 text-right">Donations</th>
-                <th className="px-5 py-2.5 text-right">Joined</th>
+                <th className="px-5 py-2.5">{t("User")}</th>
+                <th className="px-3 py-2.5">{t("Role")}</th>
+                <th className="px-3 py-2.5">{t("Status")}</th>
+                <th className="px-3 py-2.5">{t("Phone")}</th>
+                <th className="px-3 py-2.5 text-right">{t("Donations")}</th>
+                <th className="px-5 py-2.5 text-right">{t("Joined")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -151,11 +153,11 @@ function UsersTable() {
                   <td className="px-3 py-3">
                     {u.isVerified ? (
                       <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
-                        <CheckCircleIcon className="h-4 w-4" /> Verified
+                        <CheckCircleIcon className="h-4 w-4" /> {t("Verified")}
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-700">
-                        <ClockIcon className="h-4 w-4" /> Pending
+                        <ClockIcon className="h-4 w-4" /> {t("Pending")}
                       </span>
                     )}
                   </td>
@@ -175,6 +177,7 @@ function UsersTable() {
 }
 
 export default function Admin() {
+  const t = useT();
   const { notify } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = searchParams.get("tab") === "users" ? "users" : "verify";
@@ -231,8 +234,8 @@ export default function Admin() {
       setApprovedCount((c) => c + 1);
       notify({
         type: "success",
-        title: "Receiver verified",
-        message: `${u.name} can now request donations. We've emailed them.`,
+        title: t("Receiver verified"),
+        message: t("{name} can now request donations. We've emailed them.", { name: u.name }),
       });
       loadPending();
     } catch (err) {
@@ -248,12 +251,12 @@ export default function Admin() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <PageHeader
-        eyebrow="Admin console"
-        title="Keep FoodBridge trusted"
-        description="Verify NGOs and volunteers before they can request food, and manage everyone on the platform."
+        eyebrow={t("Admin console")}
+        title={t("Keep FoodBridge trusted")}
+        description={t("Verify NGOs and volunteers before they can request food, and manage everyone on the platform.")}
         actions={
           <button onClick={loadAll} className="btn btn-secondary">
-            <RefreshIcon className="h-4 w-4" /> Refresh
+            <RefreshIcon className="h-4 w-4" /> {t("Refresh")}
           </button>
         }
       />
@@ -272,7 +275,7 @@ export default function Admin() {
               tab === value ? "border-brand-600 text-brand-700" : "border-transparent text-slate-500 hover:text-slate-800"
             }`}
           >
-            {label}
+            {t(label)}
             {count > 0 && <span className="badge bg-amber-50 text-amber-700 ring-amber-600/20">{count}</span>}
           </button>
         ))}
@@ -286,32 +289,32 @@ export default function Admin() {
         <>
           <div className="mt-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
             <StatCard
-              label="Pending verifications"
+              label={t("Pending verifications")}
               value={pending.length}
               icon={ShieldIcon}
               tone={pending.length ? "amber" : "brand"}
               loading={loading}
-              hint={approvedCount ? `${approvedCount} approved this session` : undefined}
+              hint={approvedCount ? t("{n} approved this session", { n: approvedCount }) : undefined}
             />
             <StatCard
-              label="Open donations"
+              label={t("Open donations")}
               value={available.length}
               icon={ClockIcon}
               tone="sky"
               loading={loading}
-              hint={`${donations.length} posted in total`}
+              hint={t("{n} posted in total", { n: donations.length })}
             />
             <StatCard
-              label="Meals rescued"
-              value={(impact?.mealsRescued ?? 0).toLocaleString()}
+              label={t("Meals rescued")}
+              value={(impact?.mealsRescued ?? 0).toLocaleString(locale())}
               icon={UtensilsIcon}
               tone="brand"
               loading={loading}
-              hint={`${impact?.donationsRescued ?? 0} donations collected`}
+              hint={t("{n} donations collected", { n: impact?.donationsRescued ?? 0 })}
             />
             <StatCard
-              label="Food rescued"
-              value={`${Number(impact?.kgRescued || 0).toLocaleString(undefined, { maximumFractionDigits: 1 })} kg`}
+              label={t("Food rescued")}
+              value={`${Number(impact?.kgRescued || 0).toLocaleString(locale(), { maximumFractionDigits: 1 })} kg`}
               icon={ScaleIcon}
               tone="violet"
               loading={loading}
@@ -323,7 +326,7 @@ export default function Admin() {
             <section>
               <div className="mb-4 flex items-center justify-between">
                 <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
-                  Pending receiver approvals
+                  {t("Pending receiver approvals")}
                   {pending.length > 0 && (
                     <span className="badge bg-amber-50 text-amber-700 ring-amber-600/20">{pending.length}</span>
                   )}
@@ -333,14 +336,14 @@ export default function Admin() {
               {error ? (
                 <Alert
                   type="error"
-                  title="Couldn't load approvals"
+                  title={t("Couldn't load approvals")}
                   action={
                     <button onClick={loadAll} className="btn btn-secondary btn-sm">
-                      Try again
+                      {t("Try again")}
                     </button>
                   }
                 >
-                  {error}.
+                  {t(error)}.
                 </Alert>
               ) : loading ? (
                 <div className="card divide-y divide-slate-100">
@@ -358,8 +361,8 @@ export default function Admin() {
               ) : pending.length === 0 ? (
                 <EmptyState
                   icon={CheckCircleIcon}
-                  title="You're all caught up"
-                  description="No receivers are waiting for verification right now. New NGO and volunteer sign-ups will appear here."
+                  title={t("You're all caught up")}
+                  description={t("No receivers are waiting for verification right now. New NGO and volunteer sign-ups will appear here.")}
                 />
               ) : (
                 <ul className="card divide-y divide-slate-100 overflow-hidden">
@@ -385,14 +388,14 @@ export default function Admin() {
                           </div>
                           {u.createdAt && (
                             <p className="mt-1 text-xs text-slate-400">
-                              Signed up {formatDate(u.createdAt)} · {timeAgo(u.createdAt)}
+                              {t("Signed up {time}", { time: formatDate(u.createdAt) })} · {timeAgo(u.createdAt)}
                             </p>
                           )}
                         </div>
                       </div>
                       <button onClick={() => handleApprove(u)} disabled={!!approvingId} className="btn btn-primary shrink-0">
                         {approvingId === u._id ? <Spinner /> : <CheckIcon className="h-4 w-4" />}
-                        {approvingId === u._id ? "Verifying…" : "Verify receiver"}
+                        {t(approvingId === u._id ? "Verifying…" : "Verify receiver")}
                       </button>
                     </li>
                   ))}
@@ -401,19 +404,19 @@ export default function Admin() {
 
               <p className="mt-4 flex items-start gap-2 text-xs text-slate-500">
                 <UsersIcon className="mt-0.5 h-4 w-4 shrink-0" />
-                Verified receivers can request donations. Check that the organisation is genuine before approving.
+                {t("Verified receivers can request donations. Check that the organisation is genuine before approving.")}
               </p>
             </section>
 
             {/* Recent activity */}
             <section>
               <div className="mb-4 flex items-center justify-between">
-                <h2 className="text-lg font-semibold text-slate-900">Recent donations</h2>
+                <h2 className="text-lg font-semibold text-slate-900">{t("Recent donations")}</h2>
                 <Link
                   to="/donations"
                   className="inline-flex items-center gap-1 text-sm font-semibold text-brand-600 hover:text-brand-700"
                 >
-                  View all <ArrowRightIcon className="h-4 w-4" />
+                  {t("View all")} <ArrowRightIcon className="h-4 w-4" />
                 </Link>
               </div>
               <div className="card overflow-hidden">
@@ -424,7 +427,7 @@ export default function Admin() {
                     ))}
                   </div>
                 ) : recent.length === 0 ? (
-                  <p className="p-6 text-center text-sm text-slate-500">No donations yet.</p>
+                  <p className="p-6 text-center text-sm text-slate-500">{t("No donations yet.")}</p>
                 ) : (
                   <ul className="divide-y divide-slate-100">
                     {recent.map((d) => (
@@ -432,7 +435,7 @@ export default function Admin() {
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-semibold text-slate-900">{d.foodType}</p>
                           <p className="truncate text-xs text-slate-500">
-                            {d.quantity} · {d.donor?.name || "Unknown donor"}
+                            {d.quantity} · {d.donor?.name || t("Unknown donor")}
                             {d.createdAt ? ` · ${timeAgo(d.createdAt)}` : ""}
                           </p>
                         </div>

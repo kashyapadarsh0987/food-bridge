@@ -19,6 +19,8 @@ import {
   UtensilsIcon,
 } from "../components/ui/Icons";
 import { getUser } from "../lib/session";
+import LanguageSwitch from "../components/LanguageSwitch";
+import { locale, useT } from "../i18n/core";
 
 const steps = [
   {
@@ -119,7 +121,7 @@ const faqs = [
   },
 ];
 
-const nf = (n, digits = 0) => Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: digits });
+const nf = (n, digits = 0) => Number(n || 0).toLocaleString(locale(), { maximumFractionDigits: digits });
 
 function useImpact() {
   const [impact, setImpact] = useState(null);
@@ -137,19 +139,21 @@ function useImpact() {
 }
 
 function Faq({ q, a }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   return (
     <div className="border-b border-slate-200 py-5">
       <button onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-between gap-4 text-left" aria-expanded={open}>
-        <span className="font-semibold text-slate-900">{q}</span>
+        <span className="font-semibold text-slate-900">{t(q)}</span>
         <ChevronDownIcon className={`h-5 w-5 shrink-0 text-slate-400 transition ${open ? "rotate-180" : ""}`} />
       </button>
-      {open && <p className="mt-3 text-sm leading-relaxed text-slate-600">{a}</p>}
+      {open && <p className="mt-3 text-sm leading-relaxed text-slate-600">{t(a)}</p>}
     </div>
   );
 }
 
 export default function Landing() {
+  const t = useT();
   const user = getUser();
   const loggedIn = !!(user && localStorage.getItem("token"));
   const impact = useImpact();
@@ -157,7 +161,7 @@ export default function Landing() {
   const metrics = hasImpact
     ? [
         [nf(impact.mealsRescued), "Meals rescued"],
-        [`${nf(impact.kgRescued, 1)} kg`, "Food saved from waste"],
+        [t("{n} kg", { n: nf(impact.kgRescued, 1) }), "Food saved from waste"],
         [nf(impact.donationsRescued), "Donations collected"],
         [nf(impact.verifiedNgos), "Verified NGOs"],
       ]
@@ -175,20 +179,21 @@ export default function Landing() {
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
           <Logo />
           <nav className="hidden items-center gap-8 text-sm font-medium text-slate-600 md:flex">
-            <a href="#how" className="hover:text-slate-900">How it works</a>
-            <a href="#who" className="hover:text-slate-900">Who it's for</a>
-            <a href="#features" className="hover:text-slate-900">Features</a>
-            <a href="#faq" className="hover:text-slate-900">FAQ</a>
+            <a href="#how" className="hover:text-slate-900">{t("How it works")}</a>
+            <a href="#who" className="hover:text-slate-900">{t("Who it's for")}</a>
+            <a href="#features" className="hover:text-slate-900">{t("Features")}</a>
+            <a href="#faq" className="hover:text-slate-900">{t("FAQ")}</a>
           </nav>
           <div className="flex items-center gap-2">
+            <LanguageSwitch />
             {loggedIn ? (
               <Link to="/dashboard" className="btn btn-primary">
-                Open dashboard <ArrowRightIcon className="h-4 w-4" />
+                <span className="hidden sm:inline">{t("Open dashboard")}</span> <ArrowRightIcon className="h-4 w-4" />
               </Link>
             ) : (
               <>
-                <Link to="/login" className="btn btn-ghost">Log in</Link>
-                <Link to="/register" className="btn btn-primary">Get started</Link>
+                <Link to="/login" className="btn btn-ghost">{t("Log in")}</Link>
+                <Link to="/register" className="btn btn-primary">{t("Get started")}</Link>
               </>
             )}
           </div>
@@ -203,29 +208,28 @@ export default function Landing() {
         </div>
         <div className="mx-auto max-w-4xl px-4 pb-16 pt-20 text-center sm:px-6 lg:pb-20 lg:pt-28">
           <span className="badge bg-white text-brand-700 shadow-sm ring-brand-600/20">
-            <SparklesIcon className="h-3.5 w-3.5" /> AI-assisted food rescue platform
+            <SparklesIcon className="h-3.5 w-3.5" /> {t("AI-assisted food rescue platform")}
           </span>
           <h1 className="mt-6 text-4xl font-extrabold leading-[1.08] tracking-tight text-slate-900 sm:text-6xl lg:text-7xl">
-            Surplus food, <span className="bg-gradient-to-r from-brand-600 to-emerald-500 bg-clip-text text-transparent">rescued in hours</span>
+            {t("Surplus food,")} <span className="bg-gradient-to-r from-brand-600 to-emerald-500 bg-clip-text text-transparent">{t("rescued in hours")}</span>
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-slate-600">
-            FoodBridge connects restaurants, caterers and households with verified NGOs and volunteers, and tracks every
-            pickup from post to plate so good food never goes to waste.
+            {t("FoodBridge connects restaurants, caterers and households with verified NGOs and volunteers, and tracks every pickup from post to plate so good food never goes to waste.")}
           </p>
           <div className="mt-9 flex flex-wrap justify-center gap-3">
             <Link to={loggedIn ? "/dashboard" : "/register"} className="btn btn-primary btn-lg">
-              {loggedIn ? "Go to your dashboard" : "Start donating"} <ArrowRightIcon className="h-4 w-4" />
+              {t(loggedIn ? "Go to your dashboard" : "Start donating")} <ArrowRightIcon className="h-4 w-4" />
             </Link>
             {!loggedIn && (
               <Link to="/register" className="btn btn-secondary btn-lg">
-                <BuildingIcon className="h-4 w-4" /> Join as an NGO
+                <BuildingIcon className="h-4 w-4" /> {t("Join as an NGO")}
               </Link>
             )}
           </div>
           <ul className="mt-6 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm text-slate-500">
-            {["Free to use", "Verified NGOs only", "Works on any phone"].map((t) => (
-              <li key={t} className="inline-flex items-center gap-1.5">
-                <CheckIcon className="h-4 w-4 text-brand-600" /> {t}
+            {["Free to use", "Verified NGOs only", "Works on any phone"].map((item) => (
+              <li key={item} className="inline-flex items-center gap-1.5">
+                <CheckIcon className="h-4 w-4 text-brand-600" /> {t(item)}
               </li>
             ))}
           </ul>
@@ -236,12 +240,12 @@ export default function Landing() {
           <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-slate-200 bg-slate-200 shadow-soft lg:grid-cols-4">
             {metrics.map(([v, l]) => (
               <div key={l} className="flex flex-col-reverse bg-white p-6 text-center">
-                <dt className="mt-1 text-sm text-slate-500">{l}</dt>
-                <dd className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">{v}</dd>
+                <dt className="mt-1 text-sm text-slate-500">{t(l)}</dt>
+                <dd className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">{hasImpact ? v : t(v)}</dd>
               </div>
             ))}
           </dl>
-          {hasImpact && <p className="mt-3 text-center text-xs text-slate-400">Live totals from FoodBridge</p>}
+          {hasImpact && <p className="mt-3 text-center text-xs text-slate-400">{t("Live totals from FoodBridge")}</p>}
         </div>
       </section>
 
@@ -249,9 +253,9 @@ export default function Landing() {
       <section id="how" className="scroll-mt-16 border-y border-slate-200/70 bg-slate-50 py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-2xl text-center">
-            <p className="text-sm font-semibold uppercase tracking-wider text-brand-600">How it works</p>
-            <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">Every pickup, tracked from post to plate</h2>
-            <p className="mt-4 text-slate-600">Donors, NGOs and admins see the same live status, so nothing falls through the cracks.</p>
+            <p className="text-sm font-semibold uppercase tracking-wider text-brand-600">{t("How it works")}</p>
+            <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">{t("Every pickup, tracked from post to plate")}</h2>
+            <p className="mt-4 text-slate-600">{t("Donors, NGOs and admins see the same live status, so nothing falls through the cracks.")}</p>
           </div>
           <ol className="relative mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-5 lg:gap-4">
             <div className="absolute left-[10%] right-[10%] top-7 hidden h-0.5 bg-gradient-to-r from-brand-200 via-brand-400 to-brand-200 lg:block" aria-hidden="true" />
@@ -261,8 +265,8 @@ export default function Landing() {
                   <Icon className="h-6 w-6" />
                   <span className="absolute -right-2 -top-2 grid h-6 w-6 place-items-center rounded-full bg-brand-600 text-xs font-bold text-white">{i + 1}</span>
                 </span>
-                <p className="mt-4 font-semibold text-slate-900">{label}</p>
-                <p className="mt-1 text-sm text-slate-500">{text}</p>
+                <p className="mt-4 font-semibold text-slate-900">{t(label)}</p>
+                <p className="mt-1 text-sm text-slate-500">{t(text)}</p>
               </li>
             ))}
           </ol>
@@ -272,8 +276,8 @@ export default function Landing() {
                 <span className="grid h-11 w-11 place-items-center rounded-xl bg-brand-600 text-white shadow-sm">
                   <Icon className="h-5 w-5" />
                 </span>
-                <h3 className="mt-5 text-lg font-semibold text-slate-900">{title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-slate-600">{text}</p>
+                <h3 className="mt-5 text-lg font-semibold text-slate-900">{t(title)}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-slate-600">{t(text)}</p>
               </div>
             ))}
           </div>
@@ -284,8 +288,8 @@ export default function Landing() {
       <section id="who" className="scroll-mt-16 py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-2xl text-center">
-            <p className="text-sm font-semibold uppercase tracking-wider text-brand-600">Who it's for</p>
-            <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">One platform, three roles</h2>
+            <p className="text-sm font-semibold uppercase tracking-wider text-brand-600">{t("Who it's for")}</p>
+            <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">{t("One platform, three roles")}</h2>
           </div>
           <div className="mt-12 grid gap-6 lg:grid-cols-3">
             {audiences.map(({ icon: Icon, title, text, points }) => (
@@ -293,12 +297,12 @@ export default function Landing() {
                 <span className="grid h-11 w-11 place-items-center rounded-xl bg-brand-50 text-brand-600 ring-1 ring-brand-100">
                   <Icon className="h-5 w-5" />
                 </span>
-                <h3 className="mt-5 text-lg font-semibold text-slate-900">{title}</h3>
-                <p className="mt-1 text-sm text-slate-500">{text}</p>
+                <h3 className="mt-5 text-lg font-semibold text-slate-900">{t(title)}</h3>
+                <p className="mt-1 text-sm text-slate-500">{t(text)}</p>
                 <ul className="mt-5 space-y-3 text-sm text-slate-700">
                   {points.map((p) => (
                     <li key={p} className="flex gap-2.5">
-                      <CheckCircleIcon className="h-5 w-5 shrink-0 text-brand-500" /> {p}
+                      <CheckCircleIcon className="h-5 w-5 shrink-0 text-brand-500" /> {t(p)}
                     </li>
                   ))}
                 </ul>
@@ -313,14 +317,13 @@ export default function Landing() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid gap-12 lg:grid-cols-[1fr_1.4fr] lg:gap-16">
             <div className="lg:sticky lg:top-28 lg:self-start">
-              <p className="text-sm font-semibold uppercase tracking-wider text-brand-600">Features</p>
-              <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">Every donation comes with the details that matter</h2>
+              <p className="text-sm font-semibold uppercase tracking-wider text-brand-600">{t("Features")}</p>
+              <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">{t("Every donation comes with the details that matter")}</h2>
               <p className="mt-4 text-slate-600">
-                Google Gemini reads each post and adds the context receivers need to decide quickly, while admins keep the
-                network trustworthy.
+                {t("Google Gemini reads each post and adds the context receivers need to decide quickly, while admins keep the network trustworthy.")}
               </p>
               <Link to={loggedIn ? "/dashboard" : "/register"} className="btn btn-dark mt-8">
-                {loggedIn ? "Open dashboard" : "Create a free account"} <ArrowRightIcon className="h-4 w-4" />
+                {t(loggedIn ? "Open dashboard" : "Create a free account")} <ArrowRightIcon className="h-4 w-4" />
               </Link>
             </div>
             <div className="grid gap-5 sm:grid-cols-2">
@@ -329,8 +332,8 @@ export default function Landing() {
                   <span className="grid h-10 w-10 place-items-center rounded-lg bg-brand-50 text-brand-600">
                     <Icon className="h-5 w-5" />
                   </span>
-                  <h3 className="mt-4 font-semibold text-slate-900">{title}</h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{text}</p>
+                  <h3 className="mt-4 font-semibold text-slate-900">{t(title)}</h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{t(text)}</p>
                 </div>
               ))}
             </div>
@@ -342,8 +345,8 @@ export default function Landing() {
       <section id="faq" className="scroll-mt-16 py-20">
         <div className="mx-auto grid max-w-7xl gap-10 px-4 sm:px-6 lg:grid-cols-[1fr_1.6fr] lg:px-8">
           <div>
-            <p className="text-sm font-semibold uppercase tracking-wider text-brand-600">FAQ</p>
-            <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">Questions, answered</h2>
+            <p className="text-sm font-semibold uppercase tracking-wider text-brand-600">{t("FAQ")}</p>
+            <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">{t("Questions, answered")}</h2>
           </div>
           <div className="border-t border-slate-200">
             {faqs.map((f) => (
@@ -361,9 +364,9 @@ export default function Landing() {
             <div className="pointer-events-none absolute -bottom-24 left-10 h-64 w-64 rounded-full bg-emerald-400/10 blur-3xl" />
             <div className="relative grid gap-10 lg:grid-cols-2 lg:items-center">
               <div>
-                <h2 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">Ready to make a difference?</h2>
+                <h2 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">{t("Ready to make a difference?")}</h2>
                 <p className="mt-3 max-w-md text-slate-300">
-                  Whether you have food to give or people to feed, it takes a minute to get started.
+                  {t("Whether you have food to give or people to feed, it takes a minute to get started.")}
                 </p>
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
@@ -377,10 +380,10 @@ export default function Landing() {
                     className="group rounded-2xl bg-white/5 p-5 ring-1 ring-white/10 transition hover:bg-white/10"
                   >
                     <Icon className="h-6 w-6 text-brand-300" />
-                    <p className="mt-3 font-semibold text-white">{title}</p>
-                    <p className="mt-1 text-sm text-slate-400">{text}</p>
+                    <p className="mt-3 font-semibold text-white">{t(title)}</p>
+                    <p className="mt-1 text-sm text-slate-400">{t(text)}</p>
                     <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-brand-300 transition-all group-hover:gap-2">
-                      {loggedIn ? "Open dashboard" : "Sign up"} <ArrowRightIcon className="h-4 w-4" />
+                      {t(loggedIn ? "Open dashboard" : "Sign up")} <ArrowRightIcon className="h-4 w-4" />
                     </span>
                   </Link>
                 ))}
@@ -395,28 +398,28 @@ export default function Landing() {
           <div>
             <Logo />
             <p className="mt-4 max-w-xs text-sm text-slate-500">
-              Rescue surplus food and feed communities. Built for donors, NGOs and volunteers.
+              {t("Rescue surplus food and feed communities. Built for donors, NGOs and volunteers.")}
             </p>
           </div>
           <div>
-            <p className="text-sm font-semibold text-slate-900">Product</p>
+            <p className="text-sm font-semibold text-slate-900">{t("Product")}</p>
             <ul className="mt-3 space-y-2 text-sm text-slate-500">
-              <li><a href="#how" className="hover:text-slate-900">How it works</a></li>
-              <li><a href="#features" className="hover:text-slate-900">Features</a></li>
-              <li><a href="#faq" className="hover:text-slate-900">FAQ</a></li>
+              <li><a href="#how" className="hover:text-slate-900">{t("How it works")}</a></li>
+              <li><a href="#features" className="hover:text-slate-900">{t("Features")}</a></li>
+              <li><a href="#faq" className="hover:text-slate-900">{t("FAQ")}</a></li>
             </ul>
           </div>
           <div>
-            <p className="text-sm font-semibold text-slate-900">Account</p>
+            <p className="text-sm font-semibold text-slate-900">{t("Account")}</p>
             <ul className="mt-3 space-y-2 text-sm text-slate-500">
-              <li><Link to="/register" className="hover:text-slate-900">Create an account</Link></li>
-              <li><Link to="/login" className="hover:text-slate-900">Log in</Link></li>
+              <li><Link to="/register" className="hover:text-slate-900">{t("Create an account")}</Link></li>
+              <li><Link to="/login" className="hover:text-slate-900">{t("Log in")}</Link></li>
             </ul>
           </div>
         </div>
         <div className="border-t border-slate-200">
           <p className="mx-auto max-w-7xl px-4 py-5 text-xs text-slate-500 sm:px-6 lg:px-8">
-            © {new Date().getFullYear()} FoodBridge. AI insights are estimates. Always check food before serving.
+            © {new Date().getFullYear()} FoodBridge. {t("AI insights are estimates. Always check food before serving.")}
           </p>
         </div>
       </footer>

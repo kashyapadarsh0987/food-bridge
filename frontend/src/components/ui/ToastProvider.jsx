@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { ToastContext } from "./toast-context";
+import { useT } from "../../i18n/core";
 import { AlertIcon, CheckCircleIcon, InfoIcon, XIcon } from "./Icons";
 
 const styles = {
@@ -10,6 +11,7 @@ const styles = {
 
 export default function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([]);
+  const tr = useT();
   const idRef = useRef(0);
 
   const dismiss = useCallback((id) => setToasts((t) => t.filter((x) => x.id !== id)), []);
@@ -39,10 +41,10 @@ export default function ToastProvider({ children }) {
             >
               <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${icon}`} />
               <div className="min-w-0 flex-1 text-sm">
-                {t.title && <p className="font-semibold text-slate-900">{t.title}</p>}
-                {t.message && <p className="mt-0.5 text-slate-600">{t.message}</p>}
+                {t.title && <p className="font-semibold text-slate-900">{tr(t.title)}</p>}
+                {t.message && <p className="mt-0.5 text-slate-600">{tr(t.message)}</p>}
               </div>
-              <button onClick={() => dismiss(t.id)} className="-m-1 rounded p-1 text-slate-400 hover:text-slate-600" aria-label="Dismiss">
+              <button onClick={() => dismiss(t.id)} className="-m-1 rounded p-1 text-slate-400 hover:text-slate-600" aria-label={tr("Dismiss")}>
                 <XIcon className="h-4 w-4" />
               </button>
             </div>

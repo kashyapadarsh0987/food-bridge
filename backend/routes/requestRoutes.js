@@ -4,6 +4,7 @@ const Donation = require("../models/Donation");
 const User = require("../models/User");
 const { protect, authorize } = require("../middleware/auth");
 const { notifyDonorOfRequest, notifyReceiverOfApproval } = require("../services/email");
+const { newPickupCode, MAX_PICKUP_ATTEMPTS, codesMatch } = require("../utils/pickupCode");
 
 const router = express.Router();
 
@@ -90,7 +91,14 @@ router.patch("/:requestId/approve", protect, authorize("donor"), async (req, res
     // Atomic: only one approval can win, even if two happen at the same moment.
     const claimed = await Donation.findOneAndUpdate(
       { _id: donation._id, status: { $in: OPEN_STATUSES } },
-      { status: "claimed", claimedBy: request.receiver, approvedAt: new Date() },
+      {
+        status: "claimed",
+        claimedBy: request.receiver,
+        approvedAt: new Date(),
+        // The donor shows this code at pickup; the NGO enters it to confirm.
+        pickupCode: newPickupCode(),
+        pickupCodeAttempts: 0,
+      },
       { returnDocument: "after" }
     );
     if (!claimed) {
@@ -135,14 +143,50 @@ const loadOwnApprovedRequest = async (req, res) => {
   return request;
 };
 
-// Receiver: confirm I have picked up the food.
+// Receiver: confirm I have picked up the food. Needs the donor's 4-digit pickup code.
 router.patch("/:requestId/pickup", protect, authorize("receiver"), async (req, res) => {
   try {
     const request = await loadOwnApprovedRequest(req, res);
     if (!request) return;
+    const code = String(req.body?.code || "").replace(/\s/g, "");
+    if (!/^\d{4}$/.test(code)) {
+      return res.status(400).json({ message: "Enter the 4-digit pickup code from the donor", code: "CODE_REQUIRED" });
+    }
+
+    const current = await Donation.findOne({ _id: request.donation, status: "claimed", claimedBy: req.user.id }).select(
+      "+pickupCode +pickupCodeAttempts"
+    );
+    if (!current) return res.status(400).json({ message: "This donation can't be marked as picked up right now" });
+
+    // Older approvals have no code yet: make one so the donor can see it.
+    if (!current.pickupCode) {
+      await Donation.updateOne({ _id: current._id, pickupCode: null }, { pickupCode: newPickupCode(), pickupCodeAttempts: 0 });
+      return res
+        .status(400)
+        .json({ message: "Ask the donor to open FoodBridge and read you the pickup code", code: "CODE_WRONG", triesLeft: MAX_PICKUP_ATTEMPTS });
+    }
+    if (current.pickupCodeAttempts >= MAX_PICKUP_ATTEMPTS) {
+      return res
+        .status(429)
+        .json({ message: "Too many wrong codes. Ask the donor to make a new pickup code.", code: "CODE_LOCKED", triesLeft: 0 });
+    }
+    if (!codesMatch(code, current.pickupCode)) {
+      const updated = await Donation.findOneAndUpdate(
+        { _id: current._id },
+        { $inc: { pickupCodeAttempts: 1 } },
+        { returnDocument: "after" }
+      ).select("+pickupCodeAttempts");
+      const triesLeft = Math.max(0, MAX_PICKUP_ATTEMPTS - (updated?.pickupCodeAttempts || MAX_PICKUP_ATTEMPTS));
+      return res.status(400).json({
+        message: triesLeft ? "That code doesn't match. Check it with the donor." : "Too many wrong codes. Ask the donor to make a new pickup code.",
+        code: triesLeft ? "CODE_WRONG" : "CODE_LOCKED",
+        triesLeft,
+      });
+    }
+
     const donation = await Donation.findOneAndUpdate(
-      { _id: request.donation, status: "claimed", claimedBy: req.user.id },
-      { status: "picked_up", pickedUpAt: new Date() },
+      { _id: current._id, status: "claimed", claimedBy: req.user.id, pickupCode: current.pickupCode },
+      { status: "picked_up", pickedUpAt: new Date(), pickupCode: null, pickupCodeAttempts: 0 },
       { returnDocument: "after" }
     );
     if (!donation) return res.status(400).json({ message: "This donation can't be marked as picked up right now" });
