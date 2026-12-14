@@ -12,6 +12,8 @@ import {
   MenuIcon,
   PackageIcon,
   ShieldIcon,
+  StarIcon,
+  TruckIcon,
   UsersIcon,
   XIcon,
 } from "../ui/Icons";
@@ -22,19 +24,23 @@ import { useT } from "../../i18n/core";
 // Each item is active when the path matches and, if given, the query matches too.
 const sections = [
   {
-    title: "Workspace",
+    title: "Administration",
     items: [
-      { to: "/dashboard", label: "Overview", icon: LayoutIcon, roles: ["donor", "receiver", "admin"] },
-      { to: "/donations", label: "Donations", icon: PackageIcon, roles: ["donor", "receiver", "admin"], match: (q) => q.get("view") !== "map" },
-      { to: "/donations?view=map", label: "Live map", icon: MapIcon, roles: ["donor", "receiver", "admin"], match: (q) => q.get("view") === "map" },
-      { to: "/my-requests", label: "My requests", icon: InboxIcon, roles: ["receiver"] },
+      { to: "/admin", label: "Overview", icon: LayoutIcon, roles: ["admin"] },
+      { to: "/admin/verifications", label: "Verifications", icon: ShieldIcon, roles: ["admin"] },
+      { to: "/admin/users", label: "Users", icon: UsersIcon, roles: ["admin"] },
+      { to: "/admin/donations", label: "Donations", icon: PackageIcon, roles: ["admin"] },
+      { to: "/admin/requests", label: "Requests and pickups", icon: TruckIcon, roles: ["admin"] },
+      { to: "/admin/ratings", label: "Ratings and reports", icon: StarIcon, roles: ["admin"] },
     ],
   },
   {
-    title: "Administration",
+    title: "Workspace",
     items: [
-      { to: "/admin", label: "Verifications", icon: ShieldIcon, roles: ["admin"], match: (q) => (q.get("tab") || "verify") === "verify" },
-      { to: "/admin?tab=users", label: "Users", icon: UsersIcon, roles: ["admin"], match: (q) => q.get("tab") === "users" },
+      { to: "/dashboard", label: "Overview", icon: LayoutIcon, roles: ["donor", "receiver"] },
+      { to: "/donations", label: "Donations", icon: PackageIcon, roles: ["donor", "receiver"], match: (q) => q.get("view") !== "map" },
+      { to: "/donations?view=map", label: "Live map", icon: MapIcon, roles: ["donor", "receiver", "admin"], match: (q) => q.get("view") === "map" },
+      { to: "/my-requests", label: "My requests", icon: InboxIcon, roles: ["receiver"] },
     ],
   },
 ];
@@ -43,10 +49,15 @@ const titles = {
   "/dashboard": "Overview",
   "/donations": "Donations",
   "/my-requests": "My requests",
-  "/admin": "Admin console",
+  "/admin": "Admin overview",
+  "/admin/verifications": "NGO verifications",
+  "/admin/users": "Users",
+  "/admin/donations": "All donations",
+  "/admin/requests": "Requests and pickups",
+  "/admin/ratings": "Ratings and reports",
 };
 
-const roleSubtitle = { donor: "Donor workspace", receiver: "NGO workspace", admin: "Admin workspace" };
+const roleSubtitle = { donor: "Donor workspace", receiver: "NGO workspace", admin: "Admin console" };
 
 function SideNav({ user, onNavigate }) {
   const t = useT();
@@ -143,7 +154,7 @@ export default function AppLayout() {
 
   const brand = (
     <div className="flex h-16 shrink-0 items-center gap-3 border-b border-white/10 px-5">
-      <Logo to="/dashboard" light />
+      <Logo to={user?.role === "admin" ? "/admin" : "/dashboard"} light />
     </div>
   );
 
@@ -165,7 +176,7 @@ export default function AppLayout() {
           <div className="absolute inset-0 animate-fade-in bg-slate-950/60 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
           <aside className="absolute inset-y-0 left-0 flex w-72 animate-slide-up flex-col bg-slate-950 shadow-xl">
             <div className="flex h-16 items-center justify-between border-b border-white/10 px-5">
-              <Logo to="/dashboard" light />
+              <Logo to={user?.role === "admin" ? "/admin" : "/dashboard"} light />
               <button onClick={() => setMobileOpen(false)} className="rounded-md p-1.5 text-slate-400 hover:bg-white/10 hover:text-white" aria-label={t("Close menu")}>
                 <XIcon className="h-5 w-5" />
               </button>

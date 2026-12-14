@@ -3,6 +3,7 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 const { isAdminEmail } = require("../utils/admins");
+const { SUSPENDED_MESSAGE } = require("../middleware/auth");
 
 const PUBLIC_ROLES = ["donor", "receiver"];
 
@@ -35,7 +36,7 @@ router.post("/register", async (req, res) => {
 
 router.post("/login", async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password, portal } = req.body;
     const user = await User.findOne({ email });
     if (!user) return res.status(400).json({ message: "Invalid credentials" });
 
@@ -43,10 +44,18 @@ router.post("/login", async (req, res) => {
     if (!match) return res.status(400).json({ message: "Invalid credentials" });
 
     // Promote accounts listed in ADMIN_EMAILS.
-    if (isAdminEmail(user.email) && (user.role !== "admin" || !user.isVerified)) {
+    if (isAdminEmail(user.email) && (user.role !== "admin" || !user.isVerified || user.suspended)) {
       user.role = "admin";
       user.isVerified = true;
+      user.suspended = false;
       await user.save();
+    }
+
+    if (user.suspended) return res.status(403).json({ message: SUSPENDED_MESSAGE, suspended: true });
+
+    // The admin login page only lets admins in. Nobody becomes an admin from here.
+    if (portal === "admin" && user.role !== "admin") {
+      return res.status(403).json({ message: "This account doesn't have admin access. Please use the regular login." });
     }
 
     const token = jwt.sign({ id: user._id, role: user.role }, process.env.JWT_SECRET, {

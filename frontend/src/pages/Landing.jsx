@@ -414,6 +414,7 @@ export default function Landing() {
             <ul className="mt-3 space-y-2 text-sm text-slate-500">
               <li><Link to="/register" className="hover:text-slate-900">{t("Create an account")}</Link></li>
               <li><Link to="/login" className="hover:text-slate-900">{t("Log in")}</Link></li>
+              <li><Link to="/admin/login" className="hover:text-slate-900">{t("Admin login")}</Link></li>
             </ul>
           </div>
         </div>

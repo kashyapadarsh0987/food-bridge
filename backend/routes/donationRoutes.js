@@ -39,12 +39,19 @@ const parseWeight = (w) => {
 router.get("/", protect, async (req, res) => {
   try {
     const isDonor = req.user.role === "donor";
-    const donations = await Donation.find()
+    const isAdmin = req.user.role === "admin";
+    const all = await Donation.find()
       .select(isDonor ? "+pickupCode" : "")
-      .populate("donor", "name email phone")
+      .populate("donor", "name email phone suspended")
       .populate("claimedBy", "name")
       .sort({ createdAt: -1 })
       .lean();
+
+    // Open donations from a suspended donor are hidden from everyone but admins.
+    const donations = all.filter(
+      (d) => isAdmin || !d.donor?.suspended || !["available", "requested"].includes(d.status) || String(d.donor?._id) === req.user.id
+    );
+    if (!isAdmin) for (const d of donations) if (d.donor) delete d.donor.suspended;
 
     // Only the donor sees the pickup code and which request was approved (for the chat).
     const mineIds = [];

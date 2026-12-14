@@ -6,7 +6,9 @@ export default function ProtectedRoute({ roles, children }) {
   const location = useLocation();
 
   if (!user || !localStorage.getItem("token")) {
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+    // Admin pages send people to the admin login.
+    const login = location.pathname.startsWith("/admin") ? "/admin/login" : "/login";
+    return <Navigate to={login} replace state={{ from: location.pathname + location.search }} />;
   }
   if (roles && !roles.includes(user.role)) {
     return <Navigate to="/dashboard" replace />;

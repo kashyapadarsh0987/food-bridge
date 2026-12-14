@@ -30,9 +30,9 @@ router.post("/:donationId", protect, authorize("receiver"), async (req, res) => 
       return res.status(403).json({ message: "Your account is not verified yet. Please wait for admin approval." });
     }
 
-    const donation = await Donation.findById(req.params.donationId).populate("donor", "name email");
+    const donation = await Donation.findById(req.params.donationId).populate("donor", "name email suspended");
     if (!donation) return res.status(404).json({ message: "Donation not found" });
-    if (!OPEN_STATUSES.includes(donation.status)) {
+    if (!OPEN_STATUSES.includes(donation.status) || donation.donor?.suspended) {
       return res.status(400).json({ message: "This donation is no longer available for requests" });
     }
     const existing = await Request.findOne({ donation: donation._id, receiver: req.user.id });
@@ -66,9 +66,14 @@ router.get("/donation/:donationId", protect, authorize("donor"), async (req, res
     const filter = { donation: donation._id };
     if (req.query.status !== "all") filter.status = "pending";
 
-    const requests = await Request.find(filter).populate("receiver", "name email phone");
+    const requests = await Request.find(filter).populate("receiver", "name email phone suspended").lean();
 
-    res.json(requests);
+    // Pending requests from suspended NGOs are left out so the donor can't approve them.
+    res.json(
+      requests
+        .filter((r) => r.receiver && !(r.receiver.suspended && r.status === "pending"))
+        .map((r) => ({ ...r, receiver: { _id: r.receiver._id, name: r.receiver.name, email: r.receiver.email, phone: r.receiver.phone } }))
+    );
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
@@ -86,6 +91,10 @@ router.patch("/:requestId/approve", protect, authorize("donor"), async (req, res
     }
     if (request.status !== "pending") {
       return res.status(400).json({ message: "This request is no longer pending" });
+    }
+    const requester = await User.findById(request.receiver).select("suspended").lean();
+    if (!requester || requester.suspended) {
+      return res.status(400).json({ message: "This NGO can't take donations right now" });
     }
 
     // Atomic: only one approval can win, even if two happen at the same moment.

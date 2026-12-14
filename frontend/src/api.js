@@ -13,6 +13,19 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+// A suspended account is signed out straight away and sent to the login page.
+api.interceptors.response.use(
+  (res) => res,
+  (err) => {
+    if (err.response?.status === 403 && err.response?.data?.suspended && localStorage.getItem("token")) {
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+      if (typeof window !== "undefined") window.location.assign("/login?suspended=1");
+    }
+    return Promise.reject(err);
+  }
+);
+
 export const photoUrl = (donation) =>
   donation?.hasPhoto ? `${API_BASE}/donations/${donation._id}/photo` : null;
 
